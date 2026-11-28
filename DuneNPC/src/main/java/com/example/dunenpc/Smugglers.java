@@ -292,7 +292,10 @@ final class Smugglers implements Listener {
         contracts.remove(player.getUniqueId());
         if (!save()) { contracts.put(player.getUniqueId(), contract); player.sendMessage("Delivery could not be saved. Try again."); return; }
         int net = Math.max(0, contract.reward() - politics.levyAmount(contract.reward()));
-        if (!economy.depositPlayer(player, net).transactionSuccess()) {
+        int contacts = SmugglerCover.bonusPercent(plugin.cover().runs(player));
+        long extra = (net * (long) contacts + 50) / 100;
+        long payout = net + extra;
+        if (!economy.depositPlayer(player, payout).transactionSuccess()) {
             contracts.put(player.getUniqueId(), contract); save();
             player.sendMessage("Payment failed. Cargo kept; try delivery again."); return;
         }
@@ -304,17 +307,13 @@ final class Smugglers implements Listener {
                 player.getWorld().dropItemNaturally(player.getLocation(), bucket);
         }
         plugin.core().reportSmuggling(player, contract.commodity().toUpperCase(Locale.ROOT), contract.reward());
-        int contacts = SmugglerCover.bonusPercent(plugin.cover().runs(player));
-        if (contacts > 0 && net > 0) {
-            int extra = (int) Math.round(net * contacts / 100.0);
-            if (extra > 0 && economy.depositPlayer(player, extra).transactionSuccess())
-                player.sendMessage(ChatColor.LIGHT_PURPLE + "Quiet Contacts: +" + extra + " Solaris (+" + contacts + "%).");
-        }
+        if (extra > 0)
+            player.sendMessage(ChatColor.LIGHT_PURPLE + "Quiet Contacts: +" + extra + " Solaris (+" + contacts + "%).");
         plugin.cover().recordRun(player);
         player.sendMessage(ChatColor.GOLD + (contract.commodity().equals("spice")
             ? "Smuggler: 'No seal, no names. The melange is already on its way. The Emperor's men may have noticed you.'"
             : "Smuggler: 'Tonight the sietch drinks. Keep your route secret; the water monopoly has long eyes.'"));
-        player.sendMessage(ChatColor.GOLD + "Smuggling delivery complete: " + net + " Solaris after the Trust levy.");
+        player.sendMessage(ChatColor.GOLD + "Smuggling delivery complete: " + payout + " Solaris after the Trust levy.");
     }
     void command(Player player, String[] args) {
         expireContracts();

@@ -1,9 +1,7 @@
 # Spy Module (Smuggler / Spy ability)
 
-Status: written without compiling or testing. Needs a build and a two-player test.
-
 ## Recipe (cookbook)
-Shapeless, crafting table. Unlocked in the recipe book when a player accepts a smuggler contract.
+Shapeless, crafting table. Unlocked when a player accepts a smuggler contract. The server checks the unlock and all three tagged ingredients when previewing and taking the result. Automated crafters cannot make this player-unlocked recipe.
 
 | Ingredient | Item | ei-id |
 |---|---|---|
@@ -20,10 +18,10 @@ Throw the egg at a player. It does no damage, knockback, sound or message to the
 Cover ends on attacking, being hurt, death, quit, world change, or after `spy.duration-seconds` (180 s).
 
 ## Passive: Quiet Contacts
-Per completed smuggling run: +2% payout (max +10%, paid as an extra deposit after the Trust levy) and +10 s cover time (max +120 s).
+Per previous completed smuggling run: +2% payout (max +10%, calculated after the Trust levy) and +10 s cover time (max +120 s). The base reward and bonus are deposited together.
 Runs are stored on the player as `dunenpc:smuggler_runs`.
 
-## Not done
-- No `item-templates.json` entry (avoids breaking catalogue tests); add it so the catalogue lists the item.
-- `DuneResourcePack.zip` is not rebuilt; only the source assets were added.
-- No spy quest exists yet.
+## Release checks
+The Spy Module appears in the J.A.R.V.I.S. item catalogue. The legacy ZIP includes its model and texture, and the central pack builds them from `network/resource-pack/shared`.
+
+A two-player acceptance test should confirm the copied kit is cosmetic and clears on damage, attack, expiry and world change. The current unlock comes from smuggler contracts.
