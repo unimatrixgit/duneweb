@@ -122,6 +122,13 @@ public final class JarvisTranslator extends JavaPlugin implements Listener {
         });
         try {nativeKeys=new NativeKeyWorker(this,api);}catch(ReflectiveOperationException|RuntimeException unavailable){getLogger().warning("Native clan adapter unavailable: "+unavailable.getClass().getSimpleName());}
         if(!serverKey.equals("lobby"))try{warCampaigns=new WarCampaignWorker(this,api,serverKey);}catch(Exception unavailable){getLogger().warning("War roster projection unavailable: "+unavailable.getClass().getSimpleName());}
+        java.util.Objects.requireNonNull(getCommand("capturedeed")).setExecutor((sender,command,label,args)->{
+            if(!(sender instanceof org.bukkit.entity.Player player)){sender.sendMessage("Use this command in game.");return true;}
+            if(args.length!=0){player.sendMessage("Look at the deed and use /capturedeed.");return true;}
+            if(warCampaigns==null){player.sendMessage("War objectives are unavailable on this server.");return true;}
+            warCampaigns.captureTarget(player);
+            return true;
+        });
         getLogger().info("Shared website API enabled. Native actions execute as server console after domain key validation; no player wildcard permissions.");
     }
     public void research(org.bukkit.entity.Player p,JsonObject permit)throws Exception {starterKit.research(p,permit);}
