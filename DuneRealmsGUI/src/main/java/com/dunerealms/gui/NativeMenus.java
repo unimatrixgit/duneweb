@@ -2,6 +2,7 @@ package com.dunerealms.gui;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -19,6 +20,20 @@ final class NativeMenus {
         if (transport == null) return false;
         var cards = MCGUIMenus.cards(inventory, actions).stream().map(card ->
             new DecisionsViewTransport.Card(card.slot(), card.title(), card.lore(), card.action(), card.material())).toList();
+        return show(player, plugin, transport, title, description, cards, actions, gate, style, branding);
+    }
+
+    static boolean showGuild(JavaPlugin plugin, Player player, String title, String description,
+                             List<DecisionsViewTransport.Card> cards, Map<Integer,Runnable> actions, GuiSession gate) {
+        if (!plugin.getConfig().getStringList("development.fullscreen-guild-viewers").contains(player.getUniqueId().toString())) return false;
+        var transport = Bukkit.getServicesManager().load(DecisionsViewTransport.class);
+        return transport != null && show(player, plugin, transport, title, description, cards, actions, gate,
+            DecisionsViewTransport.Style.GUILD, null);
+    }
+
+    private static boolean show(Player player, JavaPlugin plugin, DecisionsViewTransport transport, String title,
+                                String description, List<DecisionsViewTransport.Card> cards, Map<Integer,Runnable> actions,
+                                GuiSession gate, DecisionsViewTransport.Style style, MenuDocument.Branding branding) {
         var identity = branding == null ? null :
             new DecisionsViewTransport.Identity(branding.logo(), branding.mentat(), branding.portrait());
         var document = new DecisionsViewTransport.Document(title, description, cards, style, identity);
