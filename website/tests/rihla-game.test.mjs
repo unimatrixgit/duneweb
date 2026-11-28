@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createGameRihlaAPI} from '../node/rihla.mjs';
+import {createGameRihlaAPI,ensureRihlaAccount,RIHLA_SCHEMA} from '../node/rihla.mjs';
+import {BankFixture} from './postbank-fixture.mjs';
+import {createRihlaFeePoster} from '../node/rihla-postbank.mjs';
 
 const actor='00000000-0000-0000-0000-000000000001';
 const recipient='00000000-0000-0000-0000-000000000002';
@@ -96,5 +98,81 @@ test('create holds amount plus tax once and only the sender can release it',asyn
  assert.equal(reserved,'0');
  assert.equal((await (await handle(request(cancel))).json()).state,'cancelled');
  assert.equal(reserved,'0');
- assert.equal((await handle(request({action:'collect',uuid:recipient,number:posted.number}))).status,400);
+ assert.equal((await handle(request({action:'collect',uuid:recipient,number:posted.number}))).status,503);
+});
+
+test('competing requests cannot overspend and a failed reservation rolls back its transfer',async()=>{
+ const bank=new BankFixture();
+ try{
+  for(const sql of RIHLA_SCHEMA)bank.sqlite.exec(sql.replace(/,INDEX \w+\([^)]*\)/g,'')
+    .replace(' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',''));
+  await ensureRihlaAccount(bank,actor);
+  await bank.query('UPDATE ria_accounts SET balance_minor=1000 WHERE owner_id=?',[actor]);
+  const handle=createGameRihlaAPI(null,bank,settings,{resolve,reservationsEnabled:true});
+  const terms={uuid:actor,recipientUuid:recipient,amount:'9.00'};
+  const quote=await (await handle(request({action:'quote',...terms}))).json();
+  const send={action:'create',...terms,quoteReference:quote.quoteReference,
+   requestId:'00000000-0000-0000-0000-000000000010'};
+  bank.sqlite.exec(`CREATE TRIGGER fail_hold BEFORE UPDATE OF reserved_minor ON ria_accounts
+    BEGIN SELECT RAISE(ABORT,'simulated hold failure'); END`);
+  assert.equal((await handle(request(send))).status,503);
+  assert.equal(await bank.first('SELECT id FROM ria_transfers'),null);
+  bank.sqlite.exec('DROP TRIGGER fail_hold');
+  const attempts=await Promise.all([
+   handle(request(send)),
+   handle(request({...send,requestId:'00000000-0000-0000-0000-000000000011'}))
+  ]);
+  assert.deepEqual(attempts.map(result=>result.status).sort(),[201,409]);
+  assert.equal((await bank.first('SELECT reserved_minor FROM ria_accounts WHERE owner_id=?',[actor])).reserved_minor,909);
+  const posted=await attempts.find(result=>result.status===201).json();
+  const account=()=>bank.first('SELECT balance_minor,reserved_minor FROM ria_accounts WHERE owner_id=?',[actor]);
+  const cancelled=await Promise.all(Array.from({length:2},()=>handle(request({action:'cancel',uuid:actor,number:posted.number}))));
+  assert.deepEqual(cancelled.map(result=>result.status),[200,200]);
+  const finalBalance=await account();
+  assert.equal(finalBalance.balance_minor,1000);
+  assert.equal(finalBalance.reserved_minor,0);
+ }finally{bank.close();}
+});
+
+test('recipient collection and funded Postbank fee settle atomically and only once',async()=>{
+ const bank=new BankFixture();
+ try{
+  for(const sql of RIHLA_SCHEMA)bank.sqlite.exec(sql.replace(/,INDEX \w+\([^)]*\)/g,'')
+    .replace(' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',''));
+  await ensureRihlaAccount(bank,actor);
+  await bank.query('UPDATE ria_accounts SET balance_minor=1000 WHERE owner_id=?',[actor]);
+  const postFee=createRihlaFeePoster({backingSystemKey:'sys_rihla_test'});
+  const handle=createGameRihlaAPI(null,bank,settings,{resolve,postFee});
+  const terms={uuid:actor,recipientUuid:recipient,amount:'9.00'};
+  const quote=await (await handle(request({action:'quote',...terms}))).json();
+  const res=await handle(request({action:'create',...terms,quoteReference:quote.quoteReference,
+   requestId:'00000000-0000-0000-0000-000000000010'}));
+  assert.equal(res.status,201);
+  const {number}=await res.json();
+  const collect={action:'collect',uuid:recipient,number};
+  assert.equal((await handle(request({...collect,uuid:actor}))).status,404);
+  assert.equal((await handle(request(collect))).status,503);
+  const addAccount=key=>bank.query("INSERT INTO pb_accounts(system_key,type_code,display_name,balance_minor,created_at) VALUES(?,'999','Fixture',100,0)",[key]);
+  await addAccount('sys_rihla_test');
+  await addAccount('sys_tax_treasury');
+  bank.sqlite.exec(`CREATE TRIGGER fail_settlement BEFORE UPDATE OF state ON ria_transfers
+   BEGIN SELECT RAISE(ABORT,'simulated RIA settlement failure'); END`);
+  assert.equal((await handle(request(collect))).status,503);
+  assert.equal(await bank.first('SELECT id FROM pb_orders'),null);
+  assert.equal((await bank.first('SELECT reserved_minor FROM ria_accounts WHERE owner_id=?',[actor])).reserved_minor,909);
+  bank.sqlite.exec('DROP TRIGGER fail_settlement');
+  const results=await Promise.all(Array.from({length:2},()=>handle(request(collect))));
+  assert.deepEqual(results.map(result=>result.status),[200,200]);
+  for(const result of results)assert.equal((await result.json()).state,'paid');
+  const accounts=await bank.query('SELECT balance_minor,reserved_minor FROM ria_accounts ORDER BY owner_id');
+  assert.deepEqual(accounts.map(row=>[row.balance_minor,row.reserved_minor]),[[91,0],[900,0]]);
+  const bankAccounts=await bank.query('SELECT balance_minor FROM pb_accounts ORDER BY id');
+  assert.deepEqual(bankAccounts.map(row=>row.balance_minor),[91,109]);
+  const entries=await bank.query('SELECT amount_minor FROM pb_entries ORDER BY id');
+  assert.deepEqual(entries.map(row=>row.amount_minor),[-9,9]);
+  const order=await bank.first('SELECT actor_id,memo,state FROM pb_orders');
+  assert.equal(order.memo,'Rihla settlement fee');
+  assert.equal(order.state,'posted');
+  assert(![actor,recipient].includes(order.actor_id));
+ }finally{bank.close();}
 });
