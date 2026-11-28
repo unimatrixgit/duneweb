@@ -32,7 +32,6 @@ final class MenuListener implements Listener {
 
     @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void openCodex(org.bukkit.event.player.PlayerInteractEvent event) {
-        if (plugin.getServer().getPluginManager().isPluginEnabled("DunerealmsGUI")) return;
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || !event.getAction().isRightClick()
                 || !isCodex(event.getItem()) || !event.getPlayer().hasPermission("dunemenus.use")) return;
         event.setCancelled(true);
@@ -71,6 +70,10 @@ final class MenuListener implements Listener {
     @EventHandler
     public void onJoin(org.bukkit.event.player.PlayerJoinEvent event) {
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> plugin.requestPackStatus(event.getPlayer()), 5);
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            var player = event.getPlayer();
+            if (player.isOnline() && player.hasPermission("dunemenus.use")) plugin.backend().claimCodex(player);
+        }, 40);
     }
 
     @EventHandler

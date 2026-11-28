@@ -1,5 +1,6 @@
 package com.dunerealms.menus;
 
+import com.dunerealms.services.DuneServicesPlugin;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,13 +13,13 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.java.JavaPlugin;
 
-public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
+public final class DuneMenusPlugin extends DuneServicesPlugin implements TabExecutor {
     static final List<String> IDS = List.of("hub", "travel", "exchange", "clan", "company", "missions",
             "spice", "war", "mentat", "lore", "politics", "house", "equipment", "bank", "atm", "withdraw");
     private static final String PACK_CONTROL = "dunerealms:pack_control";
     private Backend backend;
+    private NativeMenuRoutes nativeRoutes;
     private final Map<Player, String> loadedPacks = new HashMap<>();
     private final Map<UUID, Menu> openMenus = new HashMap<>();
 
@@ -31,6 +32,10 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
         openMenus.remove(player.getUniqueId(), menu);
     }
 
+    boolean hasOpenMenu(Player player, Menu menu) {
+        return openMenus.get(player.getUniqueId()) == menu;
+    }
+
     void dismiss(Player player) {
         Menu menu = openMenus.remove(player.getUniqueId());
         if (menu != null) menu.closed();
@@ -40,6 +45,7 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
     public void onEnable() {
         saveDefaultConfig();
         backend = JarvisBackend.create(this);
+        super.onEnable();
         var messenger = getServer().getMessenger();
         messenger.registerOutgoingPluginChannel(this, PACK_CONTROL);
         messenger.registerIncomingPluginChannel(this, PACK_CONTROL, (channel, player, bytes) -> {
@@ -53,9 +59,27 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
         getServer().getPluginManager().registerEvents(new ChatPrompt(this), this);
         getCommand("dm").setExecutor(this);
         getCommand("dm").setTabCompleter(this);
+        getServer().getScheduler().runTask(this, () -> nativeRoutes = new NativeMenuRoutes(this));
+    }
+
+    @Override public void onDisable() {
+        if (nativeRoutes != null) nativeRoutes.close();
+        super.onDisable();
     }
 
     Backend backend() { return backend; }
+
+    @Override
+    protected void openMenu(Player player, String menu) {
+        if (player.hasPermission("dunemenus.use")) create(menu, player, null).open();
+    }
+
+    @Override
+    protected void presentService(Player player, String section, String title, String description,
+                                  org.bukkit.inventory.Inventory inventory, Map<Integer, Runnable> actions) {
+        if (player.hasPermission("dunemenus.use"))
+            new ServiceMenu(this, player, section, title, description, inventory, actions).open();
+    }
 
     public void warObjective(Player player, com.google.gson.JsonObject target, Runnable capture) {
         if (!getServer().isPrimaryThread() || !player.isOnline() || !player.hasPermission("dunemenus.use")) return;
@@ -118,6 +142,7 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String l, String[] a) {
+        if (!c.getName().equals("dm")) return super.onCommand(s, c, l, a);
         if (a.length > 0 && a[0].equalsIgnoreCase("reload")) {
             if (!s.hasPermission("dunemenus.admin")) { s.sendMessage("No permission."); return true; }
             reloadConfig();

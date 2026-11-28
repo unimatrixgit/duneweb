@@ -23,7 +23,8 @@ class DuneCommandsTest {
         var invite = destination(server, enabledPlugin, "jarvistranslator:invite");
         var pay = destination(server, enabledPlugin, "jarvistranslator:pay");
         var home = destination(server, enabledPlugin, "duneess:home");
-        var house = destination(server, enabledPlugin, "dunerealmsgui:house");
+        var house = destination(server, enabledPlugin, "dunemenus:house");
+        var menu = destination(server, enabledPlugin, "dunemenus:dm");
         var core = destination(server, enabledPlugin, "dunecore:dune");
 
         DuneCommands.register(plugin);
@@ -34,12 +35,14 @@ class DuneCommandsTest {
         router.onCommand(sender, root, "dune", new String[]{"pay", "Yooshi", "12.50", "for", "storage"});
         router.onCommand(sender, root, "dune", new String[]{"home", "sietch"});
         router.onCommand(sender, root, "dune", new String[]{"faction"});
+        router.onCommand(sender, root, "dune", new String[]{"menu", "travel"});
         router.onCommand(sender, root, "dune", new String[]{"summon", "sandworm"});
 
         verify(invite).execute(sender, "dune clan invite", new String[]{"Yooshi"});
         verify(pay).execute(sender, "dune pay", new String[]{"Yooshi", "12.50", "for", "storage"});
         verify(home).execute(sender, "dune home", new String[]{"sietch"});
         verify(house).execute(sender, "dune faction", new String[0]);
+        verify(menu).execute(sender, "dune menu", new String[]{"travel"});
         verify(core).execute(sender, "dune", new String[]{"summon", "sandworm"});
         verify(server, never()).getPluginCommand("invite");
     }

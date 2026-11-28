@@ -1,5 +1,6 @@
 package com.dunerealms.menus;
 
+import com.dunerealms.identity.PublicNameplates;
 import com.dunerealms.jarvis.DunemarkDenomination;
 import com.dunerealms.jarvis.JarvisTranslator;
 import com.google.gson.JsonArray;
