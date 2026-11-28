@@ -16,8 +16,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
     static final List<String> IDS = List.of("hub", "travel", "exchange", "clan", "company", "missions",
-            "spice", "war", "politics", "house", "equipment", "bank", "atm", "withdraw");
+            "spice", "war", "mentat", "lore", "politics", "house", "equipment", "bank", "atm", "withdraw");
+    private static final String PACK_CONTROL = "dunerealms:pack_control";
     private Backend backend;
+    private final Map<Player, String> loadedPacks = new HashMap<>();
     private final Map<UUID, Menu> openMenus = new HashMap<>();
 
     void opened(Player player, Menu menu) {
@@ -38,6 +40,14 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
     public void onEnable() {
         saveDefaultConfig();
         backend = JarvisBackend.create(this);
+        var messenger = getServer().getMessenger();
+        messenger.registerOutgoingPluginChannel(this, PACK_CONTROL);
+        messenger.registerIncomingPluginChannel(this, PACK_CONTROL, (channel, player, bytes) -> {
+            if (bytes.length > 52) return;
+            String message = new String(bytes, java.nio.charset.StandardCharsets.US_ASCII);
+            if (message.equals("common-sha1	-")) loadedPacks.remove(player);
+            else if (message.matches("common-sha1	[a-f0-9]{40}")) loadedPacks.put(player, message.substring(12));
+        });
         getLogger().info("Backend: " + backend.getClass().getSimpleName());
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
         getServer().getPluginManager().registerEvents(new ChatPrompt(this), this);
@@ -46,6 +56,26 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
     }
 
     Backend backend() { return backend; }
+
+    public void warObjective(Player player, com.google.gson.JsonObject target, Runnable capture) {
+        if (!getServer().isPrimaryThread() || !player.isOnline() || !player.hasPermission("dunemenus.use")) return;
+        new WarObjectiveMenu(this, player, target.deepCopy(), capture).open();
+    }
+
+    void requestPackStatus(Player player) {
+        if (player.isOnline()) player.sendPluginMessage(this, PACK_CONTROL,
+                "common-status".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+    }
+
+    void forgetPack(Player player) { loadedPacks.remove(player); }
+
+    boolean itemCardPackLoaded(Player player) {
+        String expected = getConfig().getString("resource-pack.item-card-sha1", "");
+        return expected.matches("[a-f0-9]{40}") && expected.equals(loadedPacks.get(player))
+                && !Bedrock.is(player) && modeFor(player) == Menu.Mode.INVENTORY;
+    }
+
+    boolean hasOpenMenu(Player player) { return openMenus.containsKey(player.getUniqueId()); }
 
     FullscreenProvider fullscreen() { return getServer().getServicesManager().load(FullscreenProvider.class); }
 
@@ -69,12 +99,14 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
         return switch (id.toLowerCase()) {
             case "travel" -> new TravelMenu(this, p, parent);
             case "exchange" -> new ExchangeMenu(this, p, parent);
-            case "clan" -> new ClanMenu(this, p, parent);
-            case "company" -> new CompanyMenu(this, p, parent);
+            case "clan" -> new OrganisationChoiceMenu(this, p, parent, "clan");
+            case "company" -> new OrganisationChoiceMenu(this, p, parent, "company");
             case "missions" -> new MissionsMenu(this, p, parent);
             case "spice" -> new SpiceMenu(this, p, parent);
             case "war" -> new WarMenu(this, p, parent);
             case "politics" -> new PoliticsMenu(this, p, parent);
+            case "lore" -> new LoreArchiveMenu(this, p, parent);
+            case "mentat" -> new MentatMenu(this, p, parent);
             case "house" -> new HouseMenu(this, p, parent);
             case "equipment" -> new EquipmentMenu(this, p, parent);
             case "bank" -> new BankMenu(this, p, parent);
@@ -94,6 +126,22 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
         }
         if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
         if (!p.hasPermission("dunemenus.use")) { p.sendMessage("No permission."); return true; }
+        if (a.length == 1 && a[0].equalsIgnoreCase("item")) {
+            p.sendMessage(backend().claimCodex(p).message());
+            return true;
+        }
+        if (a.length > 0 && a[0].equalsIgnoreCase("previewitem")) {
+            try {
+                if (a.length != 3) throw new IllegalArgumentException();
+                var id = java.util.UUID.fromString(a[1]);
+                int revision = Integer.parseInt(a[2]);
+                if (revision < 1 || revision > 999999) throw new IllegalArgumentException();
+                new SavedItemMenu(this, p, id, revision).open();
+            } catch (IllegalArgumentException invalid) {
+                p.sendMessage("Use /dm previewitem <saved-design-id> <revision>.");
+            }
+            return true;
+        }
         create(a.length == 0 ? "hub" : a[0], p, null).open();
         return true;
     }

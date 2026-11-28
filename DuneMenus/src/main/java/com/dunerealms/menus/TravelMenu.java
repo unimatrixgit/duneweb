@@ -20,6 +20,15 @@ final class TravelMenu extends Menu {
         for (int s : LANES) put(s, Ui.pane(Material.CYAN_STAINED_GLASS_PANE));
         put(31, Ui.glow(Ui.item(Material.NETHER_STAR, "<gold><b>Spacing Guild", "<gray>Choose a world.", "<gray>One click books your passage.")));
         back(45);
+        if (!backend().inGuildLobby(player)) {
+            put(31, Ui.glow(Ui.item(Material.NETHER_STAR, "<gold><b>Return to the Spacing Guild")),
+                    click -> {
+                        end();
+                        try { say(backend().returnToGuild(player)); }
+                        catch (RuntimeException unavailable) { say(Backend.Result.no("The Guild could not confirm your return.")); }
+                    });
+            return;
+        }
         load(backend().worlds(player), worlds -> {
             for (int i = 0; i < Math.min(STARS.length, worlds.size()); i++) {
                 var w = worlds.get(i);

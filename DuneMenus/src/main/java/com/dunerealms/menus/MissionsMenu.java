@@ -47,7 +47,12 @@ final class MissionsMenu extends Menu {
             put(base + 1 + i, Ui.pane(i < filled ? Material.LIME_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE));
         if (m.claimable())
             put(base + 8, Ui.glow(Ui.item(Material.EMERALD, "<green><b>Claim reward</b> <gray>· " + m.title())), t -> act(backend().missionAction(player, m, true)));
-        else if (m.state().equals("AVAILABLE"))
+        else if (m.turnIn() != null) {
+            var turnIn = m.turnIn();
+            String items = (turnIn.quantity() > 0 ? turnIn.quantity() + " " : "") + turnIn.label();
+            put(base + 8, Ui.item(Material.CHEST, "<gold>Surrender " + items,
+                    "<gray>Visit " + turnIn.role().replace('_', ' ')), click -> act(backend().missionTurnIn(player, m)));
+        } else if (m.state().equals("AVAILABLE"))
             put(base + 8, Ui.item(Material.LIME_DYE, "<green><b>Start</b> <gray>· " + m.title()), t -> act(backend().missionAction(player, m, false)));
         else if (m.state().equals("DONE"))
             put(base + 8, Ui.item(Material.GREEN_STAINED_GLASS_PANE, "<green>Done"));

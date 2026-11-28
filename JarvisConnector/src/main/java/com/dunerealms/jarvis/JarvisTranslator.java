@@ -117,7 +117,7 @@ public final class JarvisTranslator extends JavaPlugin implements Listener {
         TerrainAuthority.start(this);
         serverKey=getConfig().getString("native.server-key",getDataFolder().getAbsoluteFile().getParentFile().getParentFile().getName().replace('_','-'));
         ItemOrigin.configure(serverKey);
-        try { itemMetadata=new ItemMetadataOverlay(this);exchangeInventory=new ExchangeInventory(item->itemMetadata.stamp(item),serverKey);itemPreview=new ItemDesignPreview(new ItemMetadataPolicy(getResource("item-templates.json"))); }
+        try { itemMetadata=new ItemMetadataOverlay(this);exchangeInventory=new ExchangeInventory(item->itemMetadata.stamp(item),serverKey);itemPreview=new ItemDesignPreview(new ItemMetadataPolicy(getResource("item-templates.json")),new ItemCardArt(getResource("item-card-glyphs.json"))); }
         catch (java.io.IOException invalid) { throw new IllegalStateException("Shared item metadata catalogue is unavailable",invalid); }
         spiceBlocks=new SpiceBlocks(this,item->itemMetadata.stamp(item));
         var survivalRecipes=new SurvivalFoodRecipes(this,itemMetadata);
@@ -172,7 +172,7 @@ public final class JarvisTranslator extends JavaPlugin implements Listener {
         if(!isEnabled()||player==null||id==null||revision<1||revision>999999)throw new IllegalArgumentException("Choose a saved item revision");
         var data=new JsonObject();data.addProperty("action","preview");data.addProperty("uuid",player.toString());data.addProperty("id",id.toString());data.addProperty("revision",revision);return api.itemPreview(data);
     }
-    public org.bukkit.inventory.ItemStack buildItemPreview(org.bukkit.entity.Player player,JsonObject data,boolean panels){return itemPreview.build(player,data,panels);}
+    public org.bukkit.inventory.ItemStack buildItemPreview(org.bukkit.entity.Player player,JsonObject data,boolean panels){return itemPreview.build(player,data,panels,getConfig().getBoolean("item-card-banners-enabled",false));}
     public JsonObject requestHouse(UUID player, String faction, int version, UUID requestId) throws Exception {
         if (!isEnabled()) throw new IllegalStateException("Translator unavailable");
         return api.requestHouse(player, faction, version, requestId);
@@ -210,8 +210,8 @@ public final class JarvisTranslator extends JavaPlugin implements Listener {
     public org.bukkit.inventory.ItemStack formatItemLore(org.bukkit.inventory.ItemStack original,String kind,String title,String story,java.util.Map<String,String> facts,String action,String reference){
         if(!Bukkit.isPrimaryThread())throw new IllegalStateException("Format items on the server thread");
         var card=ItemLoreCard.render(ItemLoreCard.Kind.valueOf(kind),title,story,facts,action,reference);
-        var item=original.clone();var meta=item.getItemMeta();meta.setDisplayName(org.bukkit.ChatColor.translateAlternateColorCodes('&',card.name()));
-        meta.setLore(card.lore().stream().map(s->org.bukkit.ChatColor.translateAlternateColorCodes('&',s)).toList());item.setItemMeta(meta);return item;
+        var item=original.clone();var meta=item.getItemMeta();meta.displayName(LorePanels.LEGACY.deserialize(card.name()));
+        meta.lore(card.lore().stream().map(LorePanels.LEGACY::deserialize).toList());if(!meta.hasTooltipStyle())meta.setTooltipStyle(new org.bukkit.NamespacedKey("dunerealms","dune"));item.setItemMeta(meta);return item;
     }
     /** Authority is resolved centrally with the same current deeds used by the website. */
     public JsonObject requestOrganisations(UUID player)throws Exception {

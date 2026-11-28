@@ -98,6 +98,19 @@ class CentralPackPluginTest {
         assertEquals(List.of("apply\t"+caladan, "apply\t-"), secondMessages);
     }
 
+    @Test void statusPublishesExactLoadedHashAndClearsItOnFailure() throws Exception {
+        var plugin = initializedPlugin();
+        var connection = new Connection(UUID.randomUUID());
+        var messages = new ArrayList<String>();
+        connection.backend = backend(connection,messages);
+        dispatch(plugin,new ServerPostConnectEvent(connection.player,null));
+        var packId=UUID.fromString("a7b5ab7d-d8d8-5b51-b016-71a5f4c00008");
+        dispatch(plugin,new PlayerResourcePackStatusEvent(connection.player,packId,Status.SUCCESSFUL,null));
+        dispatch(plugin,new PlayerResourcePackStatusEvent(connection.player,packId,Status.FAILED_DOWNLOAD,null));
+        assertEquals(List.of("common-loaded","common-sha1	"+"1".repeat(40),
+            "common-unavailable","common-sha1	-"),messages);
+    }
+
     private static String overlayPin(String profile, String hex) {
         return profile+"\thttps://www.dunerealms.com/downloads/DuneRealms-Materials-"+profile+"-v3.zip\t"+hex.repeat(40);
     }
@@ -124,7 +137,7 @@ class CentralPackPluginTest {
     private CentralPackPlugin initializedPlugin() throws Exception {
         Files.writeString(directory.resolve("pack.properties"),
             "url=https://www.dunerealms.com/downloads/DuneRealms-Central-v2.zip\nsha1=" + "1".repeat(40) + "\ndeduplicate-material-packs=true\n");
-        var pack = proxy(ResourcePackInfo.class, (mock, method, args) -> null);
+        var pack = proxy(ResourcePackInfo.class, (mock, method, args) -> method.getName().equals("getHash") ? java.util.HexFormat.of().parseHex("1".repeat(40)) : null);
         var builder = proxy(ResourcePackInfo.Builder.class, (mock, method, args) ->
             method.getName().equals("build") ? pack : mock);
         var registrar = proxy(ChannelRegistrar.class, (mock, method, args) -> null);

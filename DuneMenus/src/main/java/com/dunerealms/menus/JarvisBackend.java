@@ -22,11 +22,11 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.plugin.java.JavaPlugin;
+
 import org.bukkit.inventory.ItemStack;
 
 final class JarvisBackend implements Backend, Listener {
-    private final JavaPlugin plugin;
+    private final DuneMenusPlugin plugin;
     private final JarvisTranslator jarvis;
     private final Set<UUID> pending = new HashSet<>();
     private final Map<UUID,RihlaSend> rihlaSends = new HashMap<>();
@@ -43,13 +43,13 @@ final class JarvisBackend implements Backend, Listener {
         T run() throws Exception;
     }
 
-    private JarvisBackend(JavaPlugin plugin, JarvisTranslator jarvis) {
+    private JarvisBackend(DuneMenusPlugin plugin, JarvisTranslator jarvis) {
         this.plugin = plugin;
         this.jarvis = jarvis;
         Bukkit.getPluginManager().registerEvents(this,plugin);
     }
 
-    static Backend create(JavaPlugin plugin) {
+    static Backend create(DuneMenusPlugin plugin) {
         var bridge = Bukkit.getPluginManager().getPlugin("JarvisTranslator");
         if (bridge instanceof JarvisTranslator jarvis && jarvis.isEnabled()) return new JarvisBackend(plugin, jarvis);
         plugin.getLogger().warning("J.A.R.V.I.S. is unavailable. Menu actions are disabled.");
@@ -292,6 +292,67 @@ final class JarvisBackend implements Backend, Listener {
 
     private static long money(JsonObject data,String key) {
         return Long.parseLong(text(data,key));
+    }
+
+    @Override public List<ItemStack> loreArchive() {
+        return List.of(
+            loreSample("MENU", Material.COMPASS, "Imperial Codex", Map.of("Service","DuneRealms")),
+            loreSample("EQUIPMENT", Material.IRON_SWORD, "Equipment", Map.of("Grade","From the issued equipment key")),
+            loreSample("KIT", Material.CHEST, "Equipment seal", Map.of("Contents","From the registered kit")),
+            loreSample("COMPONENT", Material.AMETHYST_SHARD, "Crafting component", Map.of("Recipe","From the crafting definition")),
+            loreSample("TICKET", Material.PAPER, "Guild passage", Map.of("Route","From the issued passage")),
+            loreSample("CASH", Material.GOLD_NUGGET, "Dunemark", Map.of("Value","From the verified cash denomination")),
+            loreSample("RIHLA", Material.WRITABLE_BOOK, "Rihla transfer", Map.of("Amount","From the private transfer record")),
+            loreSample("DEED", Material.MAP, "Registered deed", Map.of("Holder","From current deed authority")),
+            loreSample("QUEST", Material.BOOK, "Mission instrument", Map.of("Progress","From verified events"))
+        );
+    }
+
+    private ItemStack loreSample(String kind, Material material, String name, Map<String,String> facts) {
+        return jarvis.formatItemLore(new ItemStack(material),kind,name,"Design preview. Not a redeemable instrument.",facts,null,null);
+    }
+
+    @Override public Result claimCodex(Player player) {
+        var inventory=player.getInventory();
+        for(var item:inventory.getContents()){
+            if(MenuListener.isCodex(item))return Result.yes("Your Imperial Codex is already in your inventory.");
+        }
+        int slot=inventory.firstEmpty();
+        if(slot<0)return Result.no("Make room for the Imperial Codex first.");
+        try{
+            var item=jarvis.menuItem(player);
+            inventory.setItem(slot,item);
+            try{jarvis.announceItemInventory(player,item,slot);}
+            catch(ReflectiveOperationException unavailable){plugin.getLogger().warning("Imperial Codex item-engine notification unavailable.");}
+            return Result.yes("Imperial Codex received. Right-click to open the menu.");
+        }catch(ReflectiveOperationException|RuntimeException unavailable){
+            return Result.no("The Imperial Codex is temporarily unavailable. Use /dm.");
+        }
+    }
+
+    @Override public CompletableFuture<String> mentat(Player player) {
+        UUID owner=player.getUniqueId();
+        return remote(player,()->{
+            var briefing=accepted(jarvis.requestHouse(owner,null,0,null));
+            if(text(briefing,"selection").isBlank())return "";
+            var adviser=briefing.getAsJsonObject("mentat");
+            return adviser==null?"":display(adviser,"name");
+        });
+    }
+
+    @Override public CompletableFuture<ItemStack> savedItem(Player player, UUID id, int revision) {
+        UUID owner=player.getUniqueId();
+        plugin.requestPackStatus(player);
+        return remote(player,()->accepted(jarvis.requestItemPreview(owner,id,revision)))
+            .thenApply(view->jarvis.buildItemPreview(player,view,plugin.itemCardPackLoaded(player)));
+    }
+
+    @Override public boolean inGuildLobby(Player player) { return guildLobby(player); }
+
+    @Override public Result returnToGuild(Player player) {
+        if (guildLobby(player)) return Result.no("You are already in the Guild lobby.");
+        jarvis.returnGuild(player);
+        return Result.yes("Guild return requested.");
     }
 
     @Override public CompletableFuture<List<World>> worlds(Player player) {
@@ -539,9 +600,70 @@ final class JarvisBackend implements Backend, Listener {
                 long progress = row.has("progress") ? row.get("progress").getAsLong() : 0;
                 int percent = target <= 0 ? 0 : (int)Math.max(0, Math.min(100, Math.round(progress * 100d / target)));
                 result.add(new Mission(kind+":"+text(row,"id"), display(row,"title"), Material.WRITABLE_BOOK,
-                    state, percent, claim, display(row,"objective"), revision(row)));
+                    state, percent, claim, display(row,"objective"), revision(row), kind.equals("pol") ? turnIn(row) : null));
             }
             return List.copyOf(result);
+        });
+    }
+
+    static TurnIn turnIn(JsonObject row) {
+        String state=text(row,"state");
+        if(websiteOnly(row)||yes(row,"canClaim")||state.equals("claimed")||!(yes(row,"canStart")||state.equals("active")))return null;
+        var supply=row.get("supply");
+        if(supply!=null&&supply.isJsonObject()){
+            var requirement=supply.getAsJsonObject();
+            String role=text(requirement,"role"), item=text(requirement,"item");
+            if(role.isBlank()||item.isBlank()||!requirement.has("quantity"))return null;
+            int quantity=requirement.get("quantity").getAsInt();
+            if(quantity<1)return null;
+            return new TurnIn("prepare_pol_supply",role,item,display(requirement,"label"),quantity);
+        }
+        String metric=text(row,"metric");
+        if(Set.of("pol-jerboa-meat-25","pol-jerboa-meat-50").contains(metric))
+            return new TurnIn("prepare_husbandry_turnin","shadout_mapes",metric,"cooked Jerboa meat",0);
+        return null;
+    }
+
+    @Override public CompletableFuture<Result> missionTurnIn(Player player, Mission mission) {
+        TurnIn shown=mission.turnIn();
+        if(shown==null||!mission.id().startsWith("pol:"))return CompletableFuture.completedFuture(Result.no("This turn-in is unavailable."));
+        UUID owner=player.getUniqueId();
+        return once(player,()->{
+            UUID npc;
+            try { npc=jarvis.questCharacterNpc(player,shown.role()); }
+            catch(RuntimeException failure){return CompletableFuture.completedFuture(Result.no("Stand near the assigned mission contact."));}
+            String id=mission.id().substring(4);
+            return remote(player,()->{
+                for(var entry:quests(owner,"pol")){
+                    var row=entry.getAsJsonObject();
+                    if(!id.equals(text(row,"id")))continue;
+                    if(!shown.equals(turnIn(row))||!java.util.Objects.equals(mission.revision(),revision(row)))
+                        throw new IOException("The mission changed. Reopen your journal.");
+                    var request=action(shown.action());
+                    request.addProperty("kind","pol");
+                    request.addProperty("definitionId",id);
+                    request.addProperty("npcUuid",npc.toString());
+                    request.addProperty("confirmed",true);
+                    request.addProperty("requestId",UUID.randomUUID().toString());
+                    return accepted(jarvis.requestQuests(owner,request));
+                }
+                throw new IOException("The mission is no longer available.");
+            }).thenApply(permit->{
+                try {
+                    if(!npc.equals(jarvis.questCharacterNpc(player,shown.role())))
+                        return Result.no("Return to the original mission contact.");
+                    if(shown.action().equals("prepare_husbandry_turnin"))jarvis.husbandryTurnin(player,permit);
+                    else {
+                        if(!shown.role().equals(text(permit,"role"))||!shown.metric().equals(text(permit,"item"))
+                            ||permit.get("quantity").getAsInt()!=shown.quantity())
+                            return Result.no("Mission supplies changed. Reopen your journal.");
+                        jarvis.polSupplyTurnin(player,permit);
+                    }
+                    return Result.yes("Turn-in recorded.");
+                }catch(Exception failure){
+                    return Result.no(failure.getMessage()==null?"The turn-in could not be recorded.":failure.getMessage());
+                }
+            });
         });
     }
 
@@ -757,20 +879,30 @@ final class JarvisBackend implements Backend, Listener {
         return selected;
     }
 
-    @Override public CompletableFuture<Org> org(Player player, String kind) {
+    @Override public CompletableFuture<List<Org>> organisations(Player player, String kind) {
         UUID owner = player.getUniqueId();
         return remote(player, () -> {
-            var row = singleOrganisation(owner,kind);
-            return new Org(display(row,"name"),yes(row,"canManage")?"Leader / manager":"Member",
-                array(row,"members").size(),null,text(row,"id"),text(row,"authorityVersion"),warKey(row));
+            var rows = new ArrayList<Org>();
+            for (var entry : organisationRows(owner,kind)) rows.add(displayOrganisation(entry.getAsJsonObject()));
+            return List.copyOf(rows);
         });
     }
 
-    @Override public CompletableFuture<List<Member>> members(Player player, String kind) {
+    @Override public CompletableFuture<Org> org(Player player, String kind, String id) {
+        UUID owner = player.getUniqueId();
+        return remote(player, () -> displayOrganisation(organisation(owner,kind,id)));
+    }
+
+    private static Org displayOrganisation(JsonObject row) {
+        return new Org(display(row,"name"),yes(row,"canManage")?"Leader / manager":"Member",
+            array(row,"members").size(),null,text(row,"id"),text(row,"authorityVersion"),warKey(row));
+    }
+
+    @Override public CompletableFuture<List<Member>> members(Player player, String kind, String organisationId) {
         UUID owner = player.getUniqueId();
         return remote(player, () -> {
             var result = new ArrayList<Member>();
-            for (var entry : array(singleOrganisation(owner,kind),"members")) {
+            for (var entry : array(organisation(owner,kind,organisationId),"members")) {
                 var member = entry.getAsJsonObject();
                 String linked = text(member,"uuid");
                 if (linked.isBlank()) linked = text(member,"minecraftUuid");
@@ -784,13 +916,17 @@ final class JarvisBackend implements Backend, Listener {
     }
 
     @Override public CompletableFuture<Result> orgAction(Player player, String kind, String action, Org shown) {
-        if (!Set.of("home","claims","wars","war-transport").contains(action))
+        if (shown == null || !Set.of("home","claims","wars","war-transport","motd").contains(action))
             return CompletableFuture.failedFuture(new Unavailable());
         UUID owner = player.getUniqueId();
-        return once(player, () -> remote(player, () -> singleOrganisation(owner,kind)).thenCompose(row -> {
+        return once(player, () -> remote(player, () -> organisation(owner,kind,shown.id())).thenCompose(row -> {
             if (!matchesOrganisation(shown, row) ||
                 (action.equals("war-transport") && !shown.warKey().equals(warKey(row)))) {
                 return CompletableFuture.completedFuture(Result.no("Organisation details changed. Reopen this menu."));
+            }
+            if (action.equals("motd")) {
+                String message=text(row,"motd");
+                return CompletableFuture.completedFuture(Result.yes(message.isBlank()?"No organisation message has been set.":message));
             }
             if (action.equals("claims")) {
                 return CompletableFuture.completedFuture(Result.yes("Estate capacity: "+
@@ -826,15 +962,25 @@ final class JarvisBackend implements Backend, Listener {
         return wars.size() == 1 ? text(wars.get(0).getAsJsonObject(),"keyId") : "";
     }
 
-    private JsonObject singleOrganisation(UUID owner, String kind) throws Exception {
+    private JsonObject organisation(UUID owner, String kind, String id) throws Exception {
+        return selectOrganisation(organisationRows(owner,kind),id);
+    }
+
+    static JsonObject selectOrganisation(JsonArray rows, String id) throws IOException {
+        for (var entry : rows) {
+            var row = entry.getAsJsonObject();
+            if (!id.isBlank() && text(row,"id").equals(id)) return row;
+        }
+        throw new IOException("Your organisation membership changed.");
+    }
+
+    private JsonArray organisationRows(UUID owner, String kind) throws Exception {
         String key = switch(kind) {
             case "clan" -> "clans";
             case "company" -> "companies";
             default -> throw new Unavailable();
         };
-        var rows = array(accepted(jarvis.requestOrganisations(owner)),key);
-        if (rows.size() != 1) throw new IOException("This menu requires exactly one current "+kind+".");
-        return rows.get(0).getAsJsonObject();
+        return array(accepted(jarvis.requestOrganisations(owner)),key);
     }
 
     @Override public CompletableFuture<Refit> refitQuote(Player player) {

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Script} from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {MAIN_MENU_GROUPS} from '../scripts/main-menu.mjs';
 import {RELEASE,RELEASE_SCRIPT,updateReleaseBadge} from '../scripts/release-branding.mjs';
 import {sharedHomepageHeaderScript} from '../scripts/homepage-header.mjs';
 import {LocalD1} from './d1-adapter.mjs';
@@ -49,4 +51,12 @@ test('both header scripts use a validated stage and four-part release version',a
  assert.equal(badge.textContent,'Alpha 1.0.1.2');
  await updateReleaseBadge(badge,api,RELEASE,async()=>Response.json({stage:'alpha',releaseVersion:'1.0.1',version:'1.0.1'}));
  assert.equal(badge.textContent,'Beta 1.0.1.0');
+});
+
+test('homepage Trade fallback and shared menu point Equipment and kits to the same route',()=>{
+ const homepage=readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
+ const kitLinks=[...homepage.matchAll(/<a href="([^"]+)">Equipment & kits<\/a>/g)];
+ const entry=MAIN_MENU_GROUPS.Trade.find(([label])=>label==='Equipment & kits');
+ assert.equal(kitLinks.length,1);
+ assert.equal(kitLinks[0][1],entry[1]);
 });

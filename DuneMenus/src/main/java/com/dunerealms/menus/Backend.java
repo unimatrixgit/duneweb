@@ -31,7 +31,8 @@ public interface Backend {
     record Org(String name, String role, int members, Long vaultMinor, String id, String revision, String warKey) {}
     record Member(UUID id, String name, String role) {}
     /** state is one of ACTIVE, AVAILABLE, DONE. */
-    record Mission(String id, String title, Material icon, String state, int percent, boolean claimable, String summary, Long revision) {}
+    record TurnIn(String action, String role, String metric, String label, int quantity) {}
+    record Mission(String id, String title, Material icon, String state, int percent, boolean claimable, String summary, Long revision, TurnIn turnIn) {}
     record Spice(int carried, int guildCount, int smugglerCount, boolean guildEnabled, boolean smugglerEnabled, int pendingCount) {}
     /** roster has 8 entries; blank = empty slot. */
     record War(String title, List<String> roster, List<String> status, boolean canLaunch, boolean editable, UUID draftId) {}
@@ -47,6 +48,12 @@ public interface Backend {
 
     // ---- wallet / travel ----
     default CompletableFuture<Long> balance(Player p) { return na(); }
+    default List<ItemStack> loreArchive() { return List.of(); }
+    default Result claimCodex(Player p) { return Result.no("The Imperial Codex is temporarily unavailable."); }
+    default CompletableFuture<String> mentat(Player p) { return na(); }
+    default CompletableFuture<ItemStack> savedItem(Player p, UUID id, int revision) { return na(); }
+    default boolean inGuildLobby(Player p) { return false; }
+    default Result returnToGuild(Player p) { return Result.no("Guild return is temporarily unavailable."); }
     default CompletableFuture<List<World>> worlds(Player p) { return na(); }
     default CompletableFuture<Result> book(Player p, World destination) { return na(); }
     // ---- exchange (tab is "buy" | "kits" | "mine") ----
@@ -57,12 +64,14 @@ public interface Backend {
     default CompletableFuture<Result> sell(Player p, ItemStack expected, int slot, long priceMinor) { return na(); }
     default CompletableFuture<Result> collectPurchases(Player p) { return na(); }
     // ---- organisations (kind is "clan" | "company") ----
-    default CompletableFuture<Org> org(Player p, String kind) { return na(); }
-    default CompletableFuture<List<Member>> members(Player p, String kind) { return na(); }
+    default CompletableFuture<List<Org>> organisations(Player p, String kind) { return na(); }
+    default CompletableFuture<Org> org(Player p, String kind, String id) { return na(); }
+    default CompletableFuture<List<Member>> members(Player p, String kind, String id) { return na(); }
     /** action ids used by the menus: home, claims, vault, allies, wars, invite, transactions, roles, war-transport */
     default CompletableFuture<Result> orgAction(Player p, String kind, String action, Org shown) { return na(); }
     // ---- missions ----
     default CompletableFuture<List<Mission>> missions(Player p) { return na(); }
+    default CompletableFuture<Result> missionTurnIn(Player p, Mission mission) { return na(); }
     default CompletableFuture<Result> missionAction(Player p, Mission mission, boolean claim) { return na(); }
     // ---- spice (channel is "guild" | "smuggler") ----
     default CompletableFuture<Spice> spice(Player p) { return na(); }

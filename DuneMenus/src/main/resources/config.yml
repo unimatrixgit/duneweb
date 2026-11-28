@@ -7,6 +7,7 @@ fullscreen:
 resource-pack:
   logo-in-title: false # true = draw the DuneRealms logo glyph in every chest-menu title (needs the pack in /resourcepack)
   font: "dunerealms:menu"
+  item-card-sha1: "" # SHA-1 of the verified central pack containing card_art
 
 rihla:
   enabled: false      # Use after the central Rihla services are configured and verified.
