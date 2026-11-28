@@ -12,6 +12,9 @@ assets=[art/'assets/dunerealms/font/gui.json',*sorted((art/'assets/dunerealms/te
 assert len(assets)==13
 font=json.loads(assets[0].read_text(encoding='utf-8'))
 for p in assets:entries[p.relative_to(art).as_posix()]=p.read_bytes()
+for name in ['items/spy_module.json','models/item/spy_module.json','textures/item/spy_module.png']:
+ p=art/'assets/dunerealms'/name
+ entries[p.relative_to(art).as_posix()]=p.read_bytes()
 for provider in font['providers']:
  if provider.get('type')=='bitmap':
   namespace,path=provider['file'].split(':',1)
