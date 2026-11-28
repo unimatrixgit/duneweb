@@ -7,13 +7,13 @@ ALLOWED = {'/opt/dunerealms/lobby': 'dune-lobby.service', **{
     f'/opt/dunerealms/servers/{x}': f'dune-{x}.service'
     for x in ['arrakis', 'caladan', 'giedi_prime', 'kaitain', 'sigma_draconis_iv']}}
 JARS = {'DuneMenus.jar', 'DuneRealms-Essentials.jar', 'DuneRealms-Lobby.jar',
-        'DuneRealms-Core.jar', 'jarvistranslator.jar'}
+        'DuneRealms-Core.jar', 'DuneRealms-NPC.jar', 'jarvistranslator.jar'}
 LEGACY = ('DunerealmsGUI.jar', 'DuneRealmsGUI.jar', 'DuneFullscreenPaper.jar', 'MCGUI.jar',
           'DunerealmsGUI', 'DuneRealmsGUI', 'DuneFullscreenPaper', 'MCGUI')
 PACK = 'DuneRealms-Network-Artwork-v7.zip'
 IDENTITIES = {'DuneMenus.jar': 'DuneMenus', 'DuneRealms-Essentials.jar': 'DuneEss',
               'DuneRealms-Lobby.jar': 'DuneLobby', 'DuneRealms-Core.jar': 'DuneCore',
-              'jarvistranslator.jar': 'JarvisTranslator'}
+              'DuneRealms-NPC.jar': 'DuneNPC', 'jarvistranslator.jar': 'JarvisTranslator'}
 
 def plugin_name(path):
     with ZipFile(path) as archive:
@@ -74,7 +74,7 @@ def install(bundle, root, unit, backup_base=Path('/root'), runner=run):
             identity = plugin_name(jar)
         except Exception:
             require(not any(jar.name.lower().startswith(prefix) for prefix in
-                    ('dunemenus', 'dunecore', 'duneess', 'dunelobby', 'dunerealms-core',
+                    ('dunemenus', 'dunecore', 'duneess', 'dunelobby', 'dunenpc', 'dunerealms-npc', 'dunerealms-core',
                      'dunerealms-essentials', 'dunerealms-lobby', 'jarvistranslator')),
                     'Unreadable first-party plugin: '+jar.name)
             continue

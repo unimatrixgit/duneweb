@@ -149,7 +149,8 @@ class InstallerTests(unittest.TestCase):
 
     def test_legacy_versioned_filenames_are_replaced_without_duplicates(self):
         aliases = {'DuneRealms-Core.jar': 'DuneCore-1.0.10.jar',
-                   'DuneRealms-Essentials.jar': 'DuneEss-1.0.2.jar'}
+                   'DuneRealms-Essentials.jar': 'DuneEss-1.0.2.jar',
+                   'DuneRealms-NPC.jar': 'DuneNPC-1.0.0.jar'}
         for source, target in aliases.items():
             (self.plugins / source).rename(self.plugins / target)
         result = self.invoke()
