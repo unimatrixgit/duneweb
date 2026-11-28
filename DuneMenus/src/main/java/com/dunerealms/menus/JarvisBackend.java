@@ -22,11 +22,11 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.plugin.java.JavaPlugin;
+
 import org.bukkit.inventory.ItemStack;
 
 final class JarvisBackend implements Backend, Listener {
-    private final JavaPlugin plugin;
+    private final DuneMenusPlugin plugin;
     private final JarvisTranslator jarvis;
     private final Set<UUID> pending = new HashSet<>();
     private final Map<UUID,RihlaSend> rihlaSends = new HashMap<>();
@@ -43,13 +43,13 @@ final class JarvisBackend implements Backend, Listener {
         T run() throws Exception;
     }
 
-    private JarvisBackend(JavaPlugin plugin, JarvisTranslator jarvis) {
+    private JarvisBackend(DuneMenusPlugin plugin, JarvisTranslator jarvis) {
         this.plugin = plugin;
         this.jarvis = jarvis;
         Bukkit.getPluginManager().registerEvents(this,plugin);
     }
 
-    static Backend create(JavaPlugin plugin) {
+    static Backend create(DuneMenusPlugin plugin) {
         var bridge = Bukkit.getPluginManager().getPlugin("JarvisTranslator");
         if (bridge instanceof JarvisTranslator jarvis && jarvis.isEnabled()) return new JarvisBackend(plugin, jarvis);
         plugin.getLogger().warning("J.A.R.V.I.S. is unavailable. Menu actions are disabled.");
@@ -324,8 +324,9 @@ final class JarvisBackend implements Backend, Listener {
 
     @Override public CompletableFuture<ItemStack> savedItem(Player player, UUID id, int revision) {
         UUID owner=player.getUniqueId();
+        plugin.requestPackStatus(player);
         return remote(player,()->accepted(jarvis.requestItemPreview(owner,id,revision)))
-            .thenApply(view->jarvis.buildItemPreview(player,view,false));
+            .thenApply(view->jarvis.buildItemPreview(player,view,plugin.itemCardPackLoaded(player)));
     }
 
     @Override public boolean inGuildLobby(Player player) { return guildLobby(player); }

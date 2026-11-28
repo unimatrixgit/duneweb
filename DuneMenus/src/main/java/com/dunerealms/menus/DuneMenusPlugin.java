@@ -17,7 +17,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
     static final List<String> IDS = List.of("hub", "travel", "exchange", "clan", "company", "missions",
             "spice", "war", "mentat", "politics", "house", "equipment", "bank", "atm", "withdraw");
+    private static final String PACK_CONTROL = "dunerealms:pack_control";
     private Backend backend;
+    private final Map<Player, String> loadedPacks = new HashMap<>();
     private final Map<UUID, Menu> openMenus = new HashMap<>();
 
     void opened(Player player, Menu menu) {
@@ -38,6 +40,14 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
     public void onEnable() {
         saveDefaultConfig();
         backend = JarvisBackend.create(this);
+        var messenger = getServer().getMessenger();
+        messenger.registerOutgoingPluginChannel(this, PACK_CONTROL);
+        messenger.registerIncomingPluginChannel(this, PACK_CONTROL, (channel, player, bytes) -> {
+            if (bytes.length > 52) return;
+            String message = new String(bytes, java.nio.charset.StandardCharsets.US_ASCII);
+            if (message.equals("common-sha1	-")) loadedPacks.remove(player);
+            else if (message.matches("common-sha1	[a-f0-9]{40}")) loadedPacks.put(player, message.substring(12));
+        });
         getLogger().info("Backend: " + backend.getClass().getSimpleName());
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
         getServer().getPluginManager().registerEvents(new ChatPrompt(this), this);
@@ -46,6 +56,19 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
     }
 
     Backend backend() { return backend; }
+
+    void requestPackStatus(Player player) {
+        if (player.isOnline()) player.sendPluginMessage(this, PACK_CONTROL,
+                "common-status".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+    }
+
+    void forgetPack(Player player) { loadedPacks.remove(player); }
+
+    boolean itemCardPackLoaded(Player player) {
+        String expected = getConfig().getString("resource-pack.item-card-sha1", "");
+        return expected.matches("[a-f0-9]{40}") && expected.equals(loadedPacks.get(player))
+                && !Bedrock.is(player) && modeFor(player) == Menu.Mode.INVENTORY;
+    }
 
     boolean hasOpenMenu(Player player) { return openMenus.containsKey(player.getUniqueId()); }
 

@@ -93,7 +93,7 @@ public final class CentralPackPlugin {
    ResourcePackInfo current=pack;
    boolean loaded=current!=null&&player.getAppliedResourcePacks().stream().anyMatch(applied->
        PACK_ID.equals(applied.getId())&&Arrays.equals(applied.getHash(),current.getHash()));
-   tellArtworkStatus(backend,loaded);
+   tellArtworkStatus(backend,loaded?current:null);
    return;
   }
   if(!deduplicateOverlays)return;
@@ -124,11 +124,12 @@ public final class CentralPackPlugin {
   if(pack==null||!PACK_ID.equals(event.getPackId())||offered.get(event.getPlayer().getUniqueId())!=event.getPlayer()||
      event.getStatus().isIntermediate())return;
   event.getPlayer().getCurrentServer().ifPresent(backend->tellArtworkStatus(backend,
-      event.getStatus()==PlayerResourcePackStatusEvent.Status.SUCCESSFUL));
+      event.getStatus()==PlayerResourcePackStatusEvent.Status.SUCCESSFUL?pack:null));
  }
 
- private static void tellArtworkStatus(ServerConnection backend,boolean loaded){
-  backend.sendPluginMessage(CHANNEL,ascii(loaded?"common-loaded":"common-unavailable"));
+ private static void tellArtworkStatus(ServerConnection backend,ResourcePackInfo loaded){
+  backend.sendPluginMessage(CHANNEL,ascii(loaded!=null?"common-loaded":"common-unavailable"));
+  backend.sendPluginMessage(CHANNEL,ascii("common-sha1	"+(loaded==null?"-":HexFormat.of().formatHex(loaded.getHash()))));
  }
 
  private static byte[] ascii(String message){return message.getBytes(StandardCharsets.US_ASCII);}

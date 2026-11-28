@@ -64,7 +64,13 @@ final class MenuListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         last.remove(e.getPlayer().getUniqueId());
+        plugin.forgetPack(e.getPlayer());
         plugin.dismiss(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onJoin(org.bukkit.event.player.PlayerJoinEvent event) {
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> plugin.requestPackStatus(event.getPlayer()), 5);
     }
 
     @EventHandler
