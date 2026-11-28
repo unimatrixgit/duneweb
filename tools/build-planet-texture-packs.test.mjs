@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {build,profiles,textureEntries,protectedTextures} from './build-planet-texture-packs.mjs';
 import {sandPalettes} from './flat-sand.mjs';
+import {centralPackEntries} from './build-central-resource-pack.mjs';
 
 function chunks(png,type){const found=[];for(let i=8;i<png.length;){const n=png.readUInt32BE(i);if(png.subarray(i+4,i+8).toString()===type)found.push(png.subarray(i+8,i+8+n));i+=12+n;}return Buffer.concat(found);}
 test('every sand palette has identical grain, darker spice, and zero shader relief',()=>{
@@ -61,4 +62,26 @@ test('release archives round-trip, rebuild identically, and match client downloa
    assert(fs.readFileSync(path.join(dir,'a','planet-textures.yml'),'utf8').includes(p.sha1));
   }
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('the central pack registers its planet block sprites without replacing existing atlas sources',()=>{
+ const atlasPath='assets/minecraft/atlases/blocks.json';
+ const baseSource={type:'single',resource:'dunerealms:gui/imperial_menu_atlas_v2'};
+ const base=new Map([
+  ['pack.mcmeta',Buffer.from(JSON.stringify({pack:{pack_format:64}}))],
+  [atlasPath,Buffer.from(JSON.stringify({sources:[baseSource]}))]
+ ]);
+ const entries=centralPackEntries(base);
+ const atlas=JSON.parse(entries.get(atlasPath));
+ assert.deepEqual(atlas.sources[0],baseSource);
+ const sprites=new Set(atlas.sources.map(source=>source.sprite??source.resource));
+ for(const [name,bytes] of entries){
+  if(!name.startsWith('assets/dunerealms/models/item/planets/'))continue;
+  const texture=JSON.parse(bytes).textures.all;
+  if(!texture.startsWith('dunerealms:'))continue;
+  assert(sprites.has(texture),'Missing atlas sprite '+texture);
+  assert(entries.has('assets/'+texture.replace(':','/textures/')+'.png'),'Missing texture file '+texture);
+ }
+ for(const planet of ['arrakis','caladan'])assert(sprites.has('dunerealms:planets/'+planet+'/block/stone'));
+ assert.deepEqual(centralPackEntries(entries).get(atlasPath),entries.get(atlasPath));
 });

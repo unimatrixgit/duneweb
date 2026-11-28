@@ -7,6 +7,7 @@ import {profiles,textureEntries,zip} from './build-planet-texture-packs.mjs';
 
 const texturePrefix='assets/minecraft/textures/';
 const packPrefix='assets/dunerealms/textures/planets/';
+const blocksAtlas='assets/minecraft/atlases/blocks.json';
 const cubeItems=fs.readFileSync(new URL('../JarvisConnector/src/main/resources/planet-cube-items.txt',import.meta.url),'utf8')
  .split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
 if(new Set(cubeItems).size!==cubeItems.length||cubeItems.some(item=>!/^[a-z0-9_]+$/.test(item)))throw Error('Invalid planet cube item catalogue');
@@ -18,6 +19,10 @@ export function centralPackEntries(base){
  if(!merged.has('pack.mcmeta'))throw Error('The base must be an extracted network resource pack');
  const packInfo=JSON.parse(merged.get('pack.mcmeta'));
  if(!packInfo.pack)throw Error('The network pack metadata is invalid');
+ const atlas=merged.has(blocksAtlas)?JSON.parse(merged.get(blocksAtlas)):{sources:[]};
+ if(!Array.isArray(atlas.sources))throw Error('The network blocks atlas is invalid');
+ const sprites=new Map(atlas.sources.filter(source=>source.type==='single'||source.type==='minecraft:single')
+  .map(source=>[source.sprite??source.resource,source.resource]));
  for(const planet of Object.keys(profiles)){
   for(const [name,bytes] of textureEntries(planet)){
    if(name==='pack.mcmeta')continue;
@@ -31,12 +36,20 @@ export function centralPackEntries(base){
    const id=planet+'/'+material;
    const palette=planet+'/block/'+material;
    const texture=merged.has(packPrefix+palette+'.png')?'dunerealms:planets/'+palette:'minecraft:block/'+material;
+   if(texture.startsWith('dunerealms:')){
+    if(sprites.has(texture)&&sprites.get(texture)!==texture)throw Error('Conflicting block atlas sprite: '+texture);
+    if(!sprites.has(texture)){
+     atlas.sources.push({type:'single',resource:texture,sprite:texture});
+     sprites.set(texture,texture);
+    }
+   }
    merged.set('assets/dunerealms/items/planets/'+id+'.json',json({model:{type:'minecraft:model',model:'dunerealms:item/planets/'+id}}));
    merged.set('assets/dunerealms/models/item/planets/'+id+'.json',json({
     parent:'minecraft:block/cube_all',textures:{all:texture}
    }));
   }
  }
+ merged.set(blocksAtlas,json(atlas));
  return merged;
 }
 
