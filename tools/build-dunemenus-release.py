@@ -17,7 +17,7 @@ for provider in font['providers']:
  if provider.get('type')=='bitmap':
   namespace,path=provider['file'].split(':',1)
   assert f'assets/{namespace}/textures/{path}' in entries
-pack=out/'DuneRealms-Painted-Menus-20261128.zip'
+pack=out/'DuneRealms-Network-Artwork-v7.zip'
 with zipfile.ZipFile(pack,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
  for name,data in sorted(entries.items()):
   zi=zipfile.ZipInfo(name,(2026,11,28,0,0,0));zi.compress_type=zipfile.ZIP_DEFLATED;z.writestr(zi,data)
