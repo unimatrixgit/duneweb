@@ -47,6 +47,8 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
 
     Backend backend() { return backend; }
 
+    boolean hasOpenMenu(Player player) { return openMenus.containsKey(player.getUniqueId()); }
+
     FullscreenProvider fullscreen() { return getServer().getServicesManager().load(FullscreenProvider.class); }
 
     Menu.Mode modeFor(Player p) {
@@ -95,6 +97,10 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
         }
         if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
         if (!p.hasPermission("dunemenus.use")) { p.sendMessage("No permission."); return true; }
+        if (a.length == 1 && a[0].equalsIgnoreCase("item")) {
+            p.sendMessage(backend().claimCodex(p).message());
+            return true;
+        }
         if (a.length > 0 && a[0].equalsIgnoreCase("previewitem")) {
             try {
                 if (a.length != 3) throw new IllegalArgumentException();

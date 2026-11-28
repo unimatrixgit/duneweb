@@ -47,6 +47,7 @@ public interface Backend {
 
     // ---- wallet / travel ----
     default CompletableFuture<Long> balance(Player p) { return na(); }
+    default Result claimCodex(Player p) { return Result.no("The Imperial Codex is temporarily unavailable."); }
     default CompletableFuture<String> mentat(Player p) { return na(); }
     default CompletableFuture<ItemStack> savedItem(Player p, UUID id, int revision) { return na(); }
     default boolean inGuildLobby(Player p) { return false; }

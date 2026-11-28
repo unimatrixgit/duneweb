@@ -17,16 +17,24 @@ final class MenuListener implements Listener {
 
     MenuListener(DuneMenusPlugin plugin) { this.plugin = plugin; }
 
+    static boolean isCodex(org.bukkit.inventory.ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return false;
+        var data = item.getItemMeta().getPersistentDataContainer();
+        var string = org.bukkit.persistence.PersistentDataType.STRING;
+        return "menu_opener".equals(data.get(new org.bukkit.NamespacedKey("dunerealms", "item"), string))
+                || "dr_imperial_codex".equals(data.get(new org.bukkit.NamespacedKey("executableitems", "ei-id"), string));
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
+    public void protectMenuViewer(org.bukkit.event.entity.EntityDamageEvent event) {
+        if (event.getEntity() instanceof org.bukkit.entity.Player player && plugin.hasOpenMenu(player)) event.setCancelled(true);
+    }
+
     @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void openCodex(org.bukkit.event.player.PlayerInteractEvent event) {
         if (plugin.getServer().getPluginManager().isPluginEnabled("DunerealmsGUI")) return;
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || !event.getAction().isRightClick()
-                || event.getItem() == null || !event.getItem().hasItemMeta()
-                || !event.getPlayer().hasPermission("dunemenus.use")) return;
-        var data = event.getItem().getItemMeta().getPersistentDataContainer();
-        var string = org.bukkit.persistence.PersistentDataType.STRING;
-        if (!"menu_opener".equals(data.get(new org.bukkit.NamespacedKey("dunerealms", "item"), string))
-                && !"dr_imperial_codex".equals(data.get(new org.bukkit.NamespacedKey("executableitems", "ei-id"), string))) return;
+                || !isCodex(event.getItem()) || !event.getPlayer().hasPermission("dunemenus.use")) return;
         event.setCancelled(true);
         plugin.create("hub", event.getPlayer(), null).open();
     }

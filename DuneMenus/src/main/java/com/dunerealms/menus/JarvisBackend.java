@@ -294,6 +294,24 @@ final class JarvisBackend implements Backend, Listener {
         return Long.parseLong(text(data,key));
     }
 
+    @Override public Result claimCodex(Player player) {
+        var inventory=player.getInventory();
+        for(var item:inventory.getContents()){
+            if(MenuListener.isCodex(item))return Result.yes("Your Imperial Codex is already in your inventory.");
+        }
+        int slot=inventory.firstEmpty();
+        if(slot<0)return Result.no("Make room for the Imperial Codex first.");
+        try{
+            var item=jarvis.menuItem(player);
+            inventory.setItem(slot,item);
+            try{jarvis.announceItemInventory(player,item,slot);}
+            catch(ReflectiveOperationException unavailable){plugin.getLogger().warning("Imperial Codex item-engine notification unavailable.");}
+            return Result.yes("Imperial Codex received. Right-click to open the menu.");
+        }catch(ReflectiveOperationException|RuntimeException unavailable){
+            return Result.no("The Imperial Codex is temporarily unavailable. Use /dm.");
+        }
+    }
+
     @Override public CompletableFuture<String> mentat(Player player) {
         UUID owner=player.getUniqueId();
         return remote(player,()->{
