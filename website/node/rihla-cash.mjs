@@ -45,7 +45,9 @@ export async function openRihlaCashReceiptReader(bank,nativePool,inventoryDataba
  const table=await bank.first('SELECT ENGINE engine FROM information_schema.TABLES WHERE TABLE_SCHEMA=? AND TABLE_NAME=?',
   [schema,'dune_exchange_inventory_ops']);
  if(table?.engine!=='InnoDB')fail('Rihla transactional inventory receipts are unavailable.');
- return (tx,id)=>tx.first('SELECT actor_uuid,kind,fingerprint,listing_id,created_at FROM `'+schema+'`.dune_exchange_inventory_ops WHERE id=?',[id]);
+ const sql='SELECT actor_uuid,kind,fingerprint,listing_id,created_at FROM `'+schema+'`.dune_exchange_inventory_ops WHERE id=?';
+ await bank.first(sql,['00000000-0000-0000-0000-000000000000']);
+ return (tx,id)=>tx.first(sql,[id]);
 }
 
 export function createRihlaCashLedger(bank,{readReceipt,postbank,clock=Date.now}={}){

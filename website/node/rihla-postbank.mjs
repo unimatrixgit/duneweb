@@ -24,6 +24,12 @@ export function createRihlaPostbank(bank,{authority,backingSystemKey,clock=Date.
   account.type_code==='999'&&account.client_number===null&&account.package_id===null;
  const orderId=(purpose,requestId)=>creditID('rihla:'+purpose+':'+requestId);
 
+ async function verifyConfiguration(){
+  const rows=await bank.query('SELECT * FROM pb_accounts WHERE system_key IN (?,?)',[backingSystemKey,taxTreasury]);
+  if(!rows.some(backing)||!rows.some(row=>row.system_key===taxTreasury&&row.state==='active'))
+   throw Error('Active Rihla backing and tax treasury are required.');
+ }
+
  async function balance(actor){
   const rights=await authority(actor,{bank});
   const rows=await bank.query(cashAccounts+" WHERE e.kind='person' AND e.external_key=? ORDER BY a.id",[actor.id]);
@@ -88,5 +94,5 @@ export function createRihlaPostbank(bank,{authority,backingSystemKey,clock=Date.
   if(fee>0n)await post(tax,fee,'-tax','Rihla settlement fee');
  }
 
- return {balance,reserve,settle,payFromBacking};
+ return {verifyConfiguration,balance,reserve,settle,payFromBacking};
 }

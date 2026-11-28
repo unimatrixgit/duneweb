@@ -625,6 +625,7 @@ export async function startPanel(settings=process.env){
     authority:createPostbankAuthority(db,{bank:bankDatabase}),
     backingSystemKey:settings.RIHLA_POSTBANK_BACKING_SYSTEM_KEY
    });
+   await postbank.verifyConfiguration();
    rihla={postbank};
    if(settings.RIHLA_CASH_ENABLED==='true'){
     const readReceipt=await openRihlaCashReceiptReader(bankDatabase,inventoryPool,settings.DUNE_INVENTORY_DATABASE_URL);
