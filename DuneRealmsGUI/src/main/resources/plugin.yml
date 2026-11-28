@@ -40,7 +40,7 @@ commands:
     description: Open your political office or run an office operation
   guildtravel:
     description: Book, check or cancel Imperial Guild passage
-    usage: /guildtravel [status|cancel|book <world>]
+    usage: /guildtravel [quote|status|cancel|book <world>]
   drscoreboard:
     description: Toggle your private Personal XP, Reputation, bank and organisation scoreboard
   house:
