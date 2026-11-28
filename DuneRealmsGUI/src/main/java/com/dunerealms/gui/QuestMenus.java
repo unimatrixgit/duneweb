@@ -38,8 +38,11 @@ final class QuestMenus implements Listener {
  }
  private void show(Player p,Panel screen){if(BedrockForms.isBedrock(p)){BedrockForms.show(plugin,p,screen.title,screen.description,List.copyOf(screen.choices));return;}if(MCGUIMenus.show(p,screen.title,screen.description,screen.inventory,screen.actions,screen.gate))return;p.openInventory(screen.inventory);Bukkit.getScheduler().runTaskLater(plugin,screen.gate::expire,2400L);}
  void close(){pending.clear();for(Player p:Bukkit.getOnlinePlayers())if(p.getOpenInventory().getTopInventory().getHolder() instanceof Panel)p.closeInventory();}
+ private record RefitQuote(JsonObject input,UUID world,long expires){}
+ private final Map<UUID,RefitQuote> refitQuotes=new HashMap<>();
  void missionCommand(Player player,String[] args){
   if(args.length==0){open(player);return;}
+  if(args[0].equalsIgnoreCase("workshop")){workshopCommand(player,args);return;}
   String verb=args[0].toLowerCase(Locale.ROOT);
   boolean list=verb.equals("list");
   boolean starterAction=Set.of("obtain","parts","repair").contains(verb);
@@ -305,9 +308,46 @@ final class QuestMenus implements Listener {
  private void roleThanks(Player p,JsonObject data,PolQuestNpc.Role role,JsonObject row){var screen=panel(p,"NPC turn-in · "+role.name());screen.description=dialogue(row,"turnIn","");roleAvatar(screen,data,role);put(screen,13,text(row,"title","Completed mission"),"Verified reward recorded through J.A.R.V.I.S.",Material.LIME_DYE,null);put(screen,31,"Next quest","Find the next eligible mission in this selected arc",Material.BOOK,()->roleNext(p,role,row));put(screen,49,"Later","Return to the mission dashboard",Material.ARROW,()->load(p,"pol",null,null,0));show(p,screen);}
  private void roleNext(Player p,PolQuestNpc.Role role,JsonObject completed){var input=new JsonObject();input.addProperty("action","read");input.addProperty("kind","pol");input.addProperty("npcRole",role.key());request(p,input,data->{String id=text(completed,"id",""),branch=text(completed,"branch",""),metric=text(completed,"metric","");for(var e:data.getAsJsonArray("quests")){var q=e.getAsJsonObject();if(!branch.equals(text(q,"branch",""))||!yes(q,"canStart")||text(q,"state","").equals("claimed"))continue;boolean next=metric.equals(text(q,"metric",""));if(q.has("requires"))for(var req:q.getAsJsonArray("requires"))if(id.equals(req.getAsString()))next=true;if(!next)continue;if(roleAllowed(data,role,q)){roleSelected(p,data,role,q);return;}}roleJournal(p,data,role,null);});}
  private void website(Player p){p.closeInventory();p.sendMessage(Component.text("Open your Mentat Report →",NamedTextColor.GOLD).clickEvent(ClickEvent.openUrl("https://clans.dunerealms.com/#quests/quests")));}
+ private void workshopCommand(Player player,String[] args){
+  UUID owner=player.getUniqueId();
+  if(args.length==2&&args[1].equalsIgnoreCase("apply")){
+   var quote=refitQuotes.remove(owner);
+   if(quote==null||!quote.world.equals(player.getWorld().getUID())||System.nanoTime()>=quote.expires){
+    player.sendMessage("Request a fresh workshop quote first.");return;
+   }
+   confirmRefit(player,quote.input);return;
+  }
+  if(!(args.length==2&&args[1].equalsIgnoreCase("list")||args.length==4&&args[1].equalsIgnoreCase("quote"))){
+   player.sendMessage("Use /missions workshop list, quote <kind> <organisation-id>, or apply.");return;
+  }
+  var input=new JsonObject();input.addProperty("action","read_refits");input.addProperty("kind","pol");
+  request(player,input,data->{
+   for(var value:data.getAsJsonArray("owners")){
+    var candidate=value.getAsJsonObject();
+    String kind=text(candidate,"kind",""),id=text(candidate,"id","");
+    if(args.length==2)player.sendMessage(text(candidate,"label","Workshop")+" · "+kind+" · "+id);
+    else if(kind.equalsIgnoreCase(args[2])&&id.equalsIgnoreCase(args[3])){
+     refitQuotes.remove(owner);
+     prepareRefit(player,candidate,false);return;
+    }
+   }
+   player.sendMessage(args.length==2?"Use /missions workshop quote <kind> <organisation-id>.":"Choose a workshop from your current authorised list.");
+  });
+ }
  private void workshop(Player p,int page){var input=new JsonObject();input.addProperty("action","read_refits");input.addProperty("kind","pol");request(p,input,data->{var screen=panel(p,"Organisation workshop");var owners=data.getAsJsonArray("owners");int offset=page*36;for(int i=offset;i<Math.min(owners.size(),offset+36);i++){var owner=owners.get(i).getAsJsonObject();put(screen,i-offset,text(owner,"label","Organisation"),"Use your specialist’s researched MK and rarity for this organisation",Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE,()->prepareRefit(p,owner));}if(owners.isEmpty())put(screen,22,"Specialist required","Your current organisation deed must grant equipment research authority.",Material.GRAY_DYE,null);if(page>0)put(screen,45,"Previous","Earlier organisations",Material.ARROW,()->workshop(p,page-1));if(offset+36<owners.size())put(screen,53,"Next","More organisations",Material.ARROW,()->workshop(p,page+1));put(screen,49,"Back","Mission journal",Material.ARROW,()->open(p));show(p,screen);});}
- private void prepareRefit(Player p,JsonObject owner){try{var input=new JsonObject();input.addProperty("action","prepare_refit");input.addProperty("kind","pol");var selected=new JsonObject();selected.add("kind",owner.get("kind"));selected.add("id",owner.get("id"));input.add("owner",selected);input.add("snapshot",bridge.refitSnapshot(p));input.addProperty("requestId",UUID.randomUUID().toString());input.addProperty("npcUuid",bridge.starterNpc(p).toString());input.addProperty("confirmed",true);request(p,input,permit->{var plan=permit.getAsJsonObject("plan");var output=plan.getAsJsonObject("output");var screen=panel(p,"Review equipment refit");StringBuilder cost=new StringBuilder("Surrender the held original and:");for(var token:plan.getAsJsonObject("consume").getAsJsonArray("templates"))cost.append("\n1 ").append(token.getAsJsonObject().get("id").getAsString().replace("dr_","").replace('_',' '));Material material=Material.matchMaterial(output.get("material").getAsString());put(screen,13,"MK "+output.get("equipmentMark").getAsString()+" · "+output.get("quality").getAsString().replace('_',' '),"Original identity, name, lore and wear retained.\nExisting enchantments scale with the next tier.\nReputation level "+plan.get("requiredReputationLevel").getAsString()+" required.\n"+cost,material==null?Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE:material,null);put(screen,30,"Refit original",cost+"\nOne minute between refits. Review expires after 30 seconds.",Material.LIME_DYE,()->confirmRefit(p,input));put(screen,32,"Back","Return without consuming anything",Material.ARROW,()->workshop(p,0));show(p,screen);});}catch(Exception failure){p.sendMessage(Component.text(failure.getMessage()==null?"Hold your original near Gurney’s quartermaster.":failure.getMessage(),NamedTextColor.RED));}}
+ private void prepareRefit(Player p,JsonObject owner){prepareRefit(p,owner,true);}
+ private void prepareRefit(Player p,JsonObject owner,boolean reopen){try{var input=new JsonObject();input.addProperty("action","prepare_refit");input.addProperty("kind","pol");var selected=new JsonObject();selected.add("kind",owner.get("kind"));selected.add("id",owner.get("id"));input.add("owner",selected);input.add("snapshot",bridge.refitSnapshot(p));input.addProperty("requestId",UUID.randomUUID().toString());input.addProperty("npcUuid",bridge.starterNpc(p).toString());input.addProperty("confirmed",true);request(p,input,permit->{var plan=permit.getAsJsonObject("plan");var output=plan.getAsJsonObject("output");StringBuilder cost=new StringBuilder("Surrender the held original and:");for(var token:plan.getAsJsonObject("consume").getAsJsonArray("templates"))cost.append("\n1 ").append(token.getAsJsonObject().get("id").getAsString().replace("dr_","").replace('_',' '));if(!reopen){
+  refitQuotes.put(p.getUniqueId(),new RefitQuote(input.deepCopy(),p.getWorld().getUID(),System.nanoTime()+30_000_000_000L));
+  p.sendMessage("Refit to MK "+text(output,"equipmentMark","")+" · "+text(output,"quality","").replace('_',' ')+".");
+  p.sendMessage(cost.toString());p.sendMessage("Use /missions workshop apply within 30 seconds while holding the same original near Gurney.");
+  return;
+ }var screen=panel(p,"Review equipment refit");Material material=Material.matchMaterial(output.get("material").getAsString());put(screen,13,"MK "+output.get("equipmentMark").getAsString()+" · "+output.get("quality").getAsString().replace('_',' '),"Original identity, name, lore and wear retained.\nExisting enchantments scale with the next tier.\nReputation level "+plan.get("requiredReputationLevel").getAsString()+" required.\n"+cost,material==null?Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE:material,null);put(screen,30,"Refit original",cost+"\nOne minute between refits. Review expires after 30 seconds.",Material.LIME_DYE,()->confirmRefit(p,input));put(screen,32,"Back","Return without consuming anything",Material.ARROW,()->workshop(p,0));show(p,screen);});}catch(Exception failure){p.sendMessage(Component.text(failure.getMessage()==null?"Hold your original near Gurney’s quartermaster.":failure.getMessage(),NamedTextColor.RED));}}
  private void confirmRefit(Player p,JsonObject input){
+  try{
+   if(!input.get("snapshot").equals(bridge.refitSnapshot(p))||!input.get("npcUuid").getAsString().equals(bridge.starterNpc(p).toString())){
+    p.sendMessage("Hold the quoted original near the same quartermaster and request a new quote.");return;
+   }
+  }catch(Exception unavailable){p.sendMessage("Hold your original near Gurney’s quartermaster.");return;}
   // Recheck the central deed/research after the player confirms the review.
   // An appointment or organisation may have changed while that panel was open.
   request(p,input,verified->{try{boolean done=bridge.refitEquipment(p,verified);p.sendMessage(Component.text(done?"Original equipment upgraded. Organisation name and MK are purple.":"This refit was already processed.",NamedTextColor.GREEN));}catch(Exception failure){p.sendMessage(Component.text(failure.getMessage()==null?"Refit not confirmed. Reopen the workshop.":failure.getMessage(),NamedTextColor.RED));}});
@@ -395,5 +435,5 @@ final class QuestMenus implements Listener {
  @EventHandler public void click(InventoryClickEvent e){if(!(e.getView().getTopInventory().getHolder() instanceof Panel panel))return;e.setCancelled(true);if(!(e.getWhoClicked() instanceof Player p)||!panel.owner.equals(p.getUniqueId())||e.getClickedInventory()!=panel.inventory||e.getClick()!=ClickType.LEFT)return;var action=panel.actions.get(e.getRawSlot());if(action!=null&&panel.gate.claim(p.getUniqueId()))Bukkit.getScheduler().runTask(plugin,()->{if(p.isOnline()&&p.getOpenInventory().getTopInventory()==panel.inventory)action.run();});}
  @EventHandler public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Panel)e.setCancelled(true);}
  @EventHandler public void closed(InventoryCloseEvent e){if(e.getInventory().getHolder() instanceof Panel panel)panel.gate.expire();}
- @EventHandler public void quit(PlayerQuitEvent e){pending.remove(e.getPlayer().getUniqueId());roleScope.remove(e.getPlayer().getUniqueId());}
+ @EventHandler public void quit(PlayerQuitEvent e){pending.remove(e.getPlayer().getUniqueId());roleScope.remove(e.getPlayer().getUniqueId());refitQuotes.remove(e.getPlayer().getUniqueId());}
 }
