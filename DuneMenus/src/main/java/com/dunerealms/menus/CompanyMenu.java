@@ -34,6 +34,7 @@ final class CompanyMenu extends Menu {
         tool(12, Material.BOOK, "<gold>Transactions", "Recent activity", "transactions");
         put(19, Ui.item(Material.PLAYER_HEAD, "<aqua>Members", "<gray>Your team"), t -> go(new MembersMenu(plugin, player, this, "company")));
         tool(20, Material.NAME_TAG, "<aqua>Roles", "Who can do what", "roles");
+        tool(22, Material.BOOK, "<aqua>Message of the day", "Read your company message", "motd");
         tool(21, Material.WRITABLE_BOOK, "<aqua>Invite", "Bring someone in", "invite");
         put(28, Ui.item(Material.EMERALD, "<green>Exchange", "<gray>Buy and sell"), t -> go(new ExchangeMenu(plugin, player, this)));
         put(29, Ui.item(Material.BLAZE_POWDER, "<gold>Spice buyers", "<gray>Sell and collect"), t -> go(new SpiceMenu(plugin, player, this)));

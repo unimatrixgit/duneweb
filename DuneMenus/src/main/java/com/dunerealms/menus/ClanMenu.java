@@ -34,6 +34,7 @@ final class ClanMenu extends Menu {
         spoke(11, Material.LEAD, "<aqua>Allies", "Friendly clans", "allies");
         spoke(15, Material.DIAMOND_SWORD, "<red>Wars", "Active conflicts", "wars");
         put(29, Ui.item(Material.IRON_SWORD, "<red>War muster", "<gray>Set your team"), t -> go(new WarMenu(plugin, player, this)));
+        spoke(37, Material.BOOK, "<green>Message of the day", "Read your clan message", "motd");
         spoke(33, Material.WRITABLE_BOOK, "<green>Invite", "Bring someone in", "invite");
     }
 }

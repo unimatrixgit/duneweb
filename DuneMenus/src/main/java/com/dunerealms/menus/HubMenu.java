@@ -33,6 +33,7 @@ final class HubMenu extends Menu {
         door(21, Material.COPPER_BLOCK, "<#5cc8d6><b>Company", "Your business", "company");
         door(23, Material.LECTERN, "<#b07ce8><b>Politics", "Decisions of your office", "politics");
         door(25, Material.BLAZE_POWDER, "<#e07b2e><b>Spice", "Sell and collect", "spice");
+        door(28, Material.PLAYER_HEAD, "<#eed49a><b>Your Mentat", "House briefing and missions", "mentat");
         door(29, Material.GOLD_BLOCK, "<#f2c94c><b>Imperial Postbank", "Your account", "bank");
         door(33, Material.LIGHTNING_ROD, "<#7fd6e8><b>ATM", "Quick deposit and withdrawal", "atm");
     }

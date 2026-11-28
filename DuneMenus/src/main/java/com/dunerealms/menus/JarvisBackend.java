@@ -294,6 +294,16 @@ final class JarvisBackend implements Backend, Listener {
         return Long.parseLong(text(data,key));
     }
 
+    @Override public CompletableFuture<String> mentat(Player player) {
+        UUID owner=player.getUniqueId();
+        return remote(player,()->{
+            var briefing=accepted(jarvis.requestHouse(owner,null,0,null));
+            if(text(briefing,"selection").isBlank())return "";
+            var adviser=briefing.getAsJsonObject("mentat");
+            return adviser==null?"":display(adviser,"name");
+        });
+    }
+
     @Override public CompletableFuture<ItemStack> savedItem(Player player, UUID id, int revision) {
         UUID owner=player.getUniqueId();
         return remote(player,()->accepted(jarvis.requestItemPreview(owner,id,revision)))
@@ -798,13 +808,17 @@ final class JarvisBackend implements Backend, Listener {
     }
 
     @Override public CompletableFuture<Result> orgAction(Player player, String kind, String action, Org shown) {
-        if (!Set.of("home","claims","wars","war-transport").contains(action))
+        if (!Set.of("home","claims","wars","war-transport","motd").contains(action))
             return CompletableFuture.failedFuture(new Unavailable());
         UUID owner = player.getUniqueId();
         return once(player, () -> remote(player, () -> singleOrganisation(owner,kind)).thenCompose(row -> {
             if (!matchesOrganisation(shown, row) ||
                 (action.equals("war-transport") && !shown.warKey().equals(warKey(row)))) {
                 return CompletableFuture.completedFuture(Result.no("Organisation details changed. Reopen this menu."));
+            }
+            if (action.equals("motd")) {
+                String message=text(row,"motd");
+                return CompletableFuture.completedFuture(Result.yes(message.isBlank()?"No organisation message has been set.":message));
             }
             if (action.equals("claims")) {
                 return CompletableFuture.completedFuture(Result.yes("Estate capacity: "+
