@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {build,profiles,textureEntries,protectedTextures,zip} from './build-planet-texture-packs.mjs';
 import {sandPalettes} from './flat-sand.mjs';
-import {centralPackEntries} from './build-central-resource-pack.mjs';
+import {centralPackEntries,mergePackAssets} from './build-central-resource-pack.mjs';
 
 function chunks(png,type){const found=[];for(let i=8;i<png.length;){const n=png.readUInt32BE(i);if(png.subarray(i+4,i+8).toString()===type)found.push(png.subarray(i+8,i+8+n));i+=12+n;}return Buffer.concat(found);}
 test('every sand palette has identical grain, darker spice, and zero shader relief',()=>{
@@ -136,4 +136,25 @@ test('central generated licence text has identical ZIP bytes for Windows and LF 
   assert.deepEqual(windows.get(name),inherited);
   assert.equal(windows.get('licenses/planet-materials/'+name).toString('utf8'),text);
  }
+});
+
+test('source assets combine only recognized additive JSON and report every collision',()=>{
+ const lang='assets/dunerealms/lang/en_us.json';
+ const font='assets/dunerealms/font/menu.json';
+ const sounds='assets/dunerealms/sounds.json';
+ const atlas='assets/minecraft/atlases/blocks.json';
+ const texture='assets/dunerealms/textures/gui/logo.png';
+ const inputs=rows=>new Map(Object.entries(rows).map(([name,value])=>[name,Buffer.from(JSON.stringify(value))]));
+ const first=inputs({[lang]:{dune:'Dune'},[font]:{providers:[{type:'space'}]},[sounds]:{spice:{sounds:['dust']}},
+  [atlas]:{sources:[{type:'single'}]},[texture]:'pixels'});
+ const second=inputs({[lang]:{spice:'Spice'},[font]:{providers:[{type:'bitmap'}]},[sounds]:{menu:{sounds:['open']}},
+  [atlas]:{sources:[{type:'directory'}]}});
+ const merged=mergePackAssets(first,[second]);
+ assert.deepEqual(JSON.parse(merged.get(lang)),{dune:'Dune',spice:'Spice'});
+ assert.deepEqual(JSON.parse(merged.get(font)).providers,[{type:'space'},{type:'bitmap'}]);
+ assert.deepEqual(JSON.parse(merged.get(atlas)).sources,[{type:'single'},{type:'directory'}]);
+ assert.deepEqual(Object.keys(JSON.parse(merged.get(sounds))),['spice','menu']);
+ assert.throws(()=>mergePackAssets(first,[inputs({[lang]:{dune:'Again'},[texture]:'pixels'})]),
+  error=>error.message.includes(lang+'#dune')&&error.message.includes(texture));
+ assert.throws(()=>mergePackAssets(first,[inputs({'assets/dr_arrakis/../logo.png':'bad'})]),/Invalid resource asset path/);
 });
