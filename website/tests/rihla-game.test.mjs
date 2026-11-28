@@ -49,3 +49,52 @@ test('native statement binds all owner predicates to the linked account and pres
  assert.deepEqual(result.transfers,[{number:'RIA-TRANSFER',direction:'received',counterparty:'Bob',
   amountMinor:'250',taxMinor:'3',state:'created',createdAt:1}]);
 });
+
+test('create holds amount plus tax once and only the sender can release it',async()=>{
+ let reserved='0', transfer;
+ const bank={transaction:fn=>fn({
+  first:async(sql,args)=>{
+   if(sql.includes('FROM ria_accounts'))return {balance_minor:'1000',reserved_minor:reserved};
+   if(sql.includes('jarvis_instance_id'))return transfer?.id===args[0]?transfer:null;
+   if(sql.includes('FROM ria_transfers'))return transfer?.transaction_number===args[0]&&transfer.sender_id===args[1]?transfer:null;
+   throw Error(sql);
+  },
+  query:async(sql,args)=>{
+   if(sql.startsWith('INSERT INTO ria_accounts'))return;
+   if(sql.startsWith('INSERT INTO ria_transfers')){
+    const [id,transaction_number,sender_id,recipient_id,,,amount_minor,tax_minor]=args;
+    transfer={id,transaction_number,sender_id,recipient_id,amount_minor,tax_minor,state:'created'};
+   }else if(sql.startsWith('UPDATE ria_accounts')){
+    assert.equal(args[1],actor);
+    reserved=args[0];
+   }else if(sql.startsWith('UPDATE ria_transfers')){
+    assert.equal(args[0],transfer.id);
+    transfer.state='cancelled';
+   }else throw Error(sql);
+  }
+ })};
+ const handle=createGameRihlaAPI(null,bank,settings,{resolve,reservationsEnabled:true});
+ const terms={uuid:actor,recipientUuid:recipient,amount:'9.00'};
+ const quote=await (await handle(request({action:'quote',...terms}))).json();
+ const send={action:'create',...terms,quoteReference:quote.quoteReference,
+  requestId:'00000000-0000-0000-0000-000000000010'};
+ const unavailable=createGameRihlaAPI(null,bank,settings,{resolve});
+ assert.equal((await unavailable(request(send))).status,503);
+ assert.equal((await handle(request({...send,amount:'9.01'}))).status,409);
+ assert.equal(reserved,'0');
+ const response=await handle(request(send));
+ assert.equal(response.status,201);
+ const posted=await response.json();
+ assert.equal(reserved,'909');
+ assert.deepEqual(await (await handle(request(send))).json(),posted);
+ assert.equal(reserved,'909');
+ assert.equal((await handle(request({...send,requestId:'00000000-0000-0000-0000-000000000011'}))).status,409);
+ assert.equal((await handle(request({action:'cancel',uuid:recipient,number:posted.number}))).status,404);
+ assert.equal(reserved,'909');
+ const cancel={action:'cancel',uuid:actor,number:posted.number};
+ assert.equal((await (await handle(request(cancel))).json()).state,'cancelled');
+ assert.equal(reserved,'0');
+ assert.equal((await (await handle(request(cancel))).json()).state,'cancelled');
+ assert.equal(reserved,'0');
+ assert.equal((await handle(request({action:'collect',uuid:recipient,number:posted.number}))).status,400);
+});
