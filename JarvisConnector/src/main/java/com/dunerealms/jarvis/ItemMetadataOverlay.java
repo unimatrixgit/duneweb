@@ -23,11 +23,12 @@ final class ItemMetadataOverlay implements Listener {
  private static final NamespacedKey HEADER=new NamespacedKey("dunerealms","metadata_lore_header");
  private final Plugin plugin;
  private final ItemMetadataPolicy policy;
+ private final boolean planetItemArtwork;
  private final Map<Material,ItemMetadataPolicy.Grade> nativeGrades=new EnumMap<>(Material.class);
  private final Map<Material,ItemMetadataPolicy.Grade> craftingGrades=new EnumMap<>(Material.class);
  private final Set<UUID> pending=new HashSet<>();
  ItemMetadataOverlay(Plugin plugin)throws IOException {
-  this.plugin=plugin;policy=new ItemMetadataPolicy(plugin.getResource("item-templates.json"));
+  this.plugin=plugin;planetItemArtwork=plugin.getConfig().getBoolean("central-pack.item-artwork",false);policy=new ItemMetadataPolicy(plugin.getResource("item-templates.json"));
   Bukkit.getPluginManager().registerEvents(this,plugin);
   for(Player p:Bukkit.getOnlinePlayers())later(p);
  }
@@ -78,6 +79,7 @@ final class ItemMetadataOverlay implements Listener {
    meta.displayName(Component.text("Melange Spice",NamedTextColor.GREEN).decoration(TextDecoration.ITALIC,false));
    meta.lore(List.of(Component.text("Harvested from the sands of Arrakis.",NamedTextColor.GRAY).decoration(TextDecoration.ITALIC,true)));
   }
+  if(engine==null&&legacy==null)PlanetItemArtwork.apply(item.getType(),meta,planetItemArtwork);
   var grade=engine==null?null:policy.template(engine,item.getType().name());
   if(grade==null&&"spice".equals(legacy))grade=policy.template("spice",item.getType().name());
   if(grade==null&&engine==null&&legacy==null)grade=policy.materialGrade(item.getType().name());
