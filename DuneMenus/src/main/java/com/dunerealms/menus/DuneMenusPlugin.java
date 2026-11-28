@@ -1,6 +1,9 @@
 package com.dunerealms.menus;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -15,13 +18,28 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
     static final List<String> IDS = List.of("hub", "travel", "exchange", "clan", "company", "missions",
             "spice", "war", "politics", "house", "equipment", "bank", "atm", "withdraw");
     private Backend backend;
+    private final Map<UUID, Menu> openMenus = new HashMap<>();
+
+    void opened(Player player, Menu menu) {
+        Menu previous = openMenus.put(player.getUniqueId(), menu);
+        if (previous != null && previous != menu) previous.closed();
+    }
+
+    void closed(Player player, Menu menu) {
+        openMenus.remove(player.getUniqueId(), menu);
+    }
+
+    void dismiss(Player player) {
+        Menu menu = openMenus.remove(player.getUniqueId());
+        if (menu != null) menu.closed();
+    }
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         backend = JarvisBackend.create(this);
         getLogger().info("Backend: " + backend.getClass().getSimpleName());
-        getServer().getPluginManager().registerEvents(new MenuListener(), this);
+        getServer().getPluginManager().registerEvents(new MenuListener(this), this);
         getServer().getPluginManager().registerEvents(new ChatPrompt(this), this);
         getCommand("dm").setExecutor(this);
         getCommand("dm").setTabCompleter(this);

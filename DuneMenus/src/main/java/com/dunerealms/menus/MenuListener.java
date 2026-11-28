@@ -8,10 +8,14 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 final class MenuListener implements Listener {
     private final Map<UUID, Long> last = new HashMap<>();
+    private final DuneMenusPlugin plugin;
+
+    MenuListener(DuneMenusPlugin plugin) { this.plugin = plugin; }
 
     @EventHandler
     public void onClick(InventoryClickEvent e) {
@@ -36,5 +40,13 @@ final class MenuListener implements Listener {
     }
 
     @EventHandler
-    public void onQuit(PlayerQuitEvent e) { last.remove(e.getPlayer().getUniqueId()); }
+    public void onQuit(PlayerQuitEvent e) {
+        last.remove(e.getPlayer().getUniqueId());
+        plugin.dismiss(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent e) {
+        plugin.dismiss(e.getPlayer());
+    }
 }

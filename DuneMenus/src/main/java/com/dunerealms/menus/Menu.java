@@ -33,6 +33,7 @@ abstract class Menu implements InventoryHolder {
     private Mode mode = Mode.INVENTORY;
     private boolean active, redrawn;
     private int gen, pending;
+    private long presentation;
 
     Menu(DuneMenusPlugin plugin, Player player, Menu parent) { this.plugin = plugin; this.player = player; this.parent = parent; }
 
@@ -50,6 +51,7 @@ abstract class Menu implements InventoryHolder {
     final void open() {
         if (!available()) return;
         active = true;
+        plugin.opened(player, this);
         mode = plugin.modeFor(player);
         if (inv == null) inv = Bukkit.createInventory(this, rows() * 9, plugin.titleFor(this));
         redraw();
@@ -61,14 +63,18 @@ abstract class Menu implements InventoryHolder {
         player.playSound(player.getLocation(), skin().open(), 0.6f, 1f);
     }
 
-    final void closed() { active = false; }
+    final void closed() {
+        active = false;
+        presentation++;
+        plugin.closed(player, this);
+    }
 
     /** Leaves the menu system entirely (travel, house choice...). */
-    protected void end() { active = false; player.closeInventory(); }
+    protected void end() { closed(); player.closeInventory(); }
 
     protected void go(Menu next) {
         if (!next.available()) return;
-        active = false;
+        closed();
         Bukkit.getScheduler().runTask(plugin, next::open);
     }
 
@@ -164,18 +170,29 @@ abstract class Menu implements InventoryHolder {
     }
 
     private void present() {
+        long shown = ++presentation;
+        var world = player.getWorld().getUID();
+        java.util.function.IntConsumer select = slot -> {
+            if (!active || shown != presentation || !player.isOnline() || !world.equals(player.getWorld().getUID())) return;
+            presentation++;
+            handle(slot, ClickType.LEFT);
+        };
+        Runnable close = () -> {
+            if (shown == presentation) closed();
+        };
         List<Card> cards = snapshot();
         List<String> info = info();
         if (mode == Mode.FULLSCREEN) {
             FullscreenProvider provider = plugin.fullscreen();
             boolean ok = provider != null && provider.open(player,
                     new FullscreenProvider.Screen(id(), title(), subtitle(), cards, info),
-                    slot -> handle(slot, ClickType.LEFT), () -> active = false);
+                    select, close);
             if (ok) return;
+            presentation++;
             mode = Mode.INVENTORY;                         // provider declined: fall back to the chest menu
             showInventory();
             return;
         }
-        Bedrock.show(plugin, player, title(), subtitle(), info, cards, slot -> handle(slot, ClickType.LEFT), () -> active = false);
+        Bedrock.show(plugin, player, title(), subtitle(), info, cards, select, close);
     }
 }

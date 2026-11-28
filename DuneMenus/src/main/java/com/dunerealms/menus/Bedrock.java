@@ -37,7 +37,9 @@ final class Bedrock {
             for (String line : info) { if (content.length() > 0) content.append('\n'); content.append(line); }
             var form = org.geysermc.cumulus.form.SimpleForm.builder().title(title).content(content.toString());
             for (Card c : cards) form.button(label(c));
-            form.closedOrInvalidResultHandler(closed);
+            form.closedOrInvalidResultHandler(() -> {
+                if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, closed);
+            });
             form.validResultHandler(result -> {
                 int index = result.clickedButtonId();
                 if (!plugin.isEnabled()) return;
