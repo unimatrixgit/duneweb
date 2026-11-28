@@ -3,7 +3,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {redPandaJerboaModels} from './build-jerboa-red-panda.mjs';
-const root=fileURLToPath(new URL('../DuneRealmsGUI/ecology/models/',import.meta.url));
+const root=fileURLToPath(new URL('../network/content-assets/ecology/models/',import.meta.url));
 const faces=texture=>Object.fromEntries(['north','south','east','west','up','down'].map(face=>[face,{texture:'#'+texture,uv:[0,0,16,16]}]));
 const box=(from,to,texture)=>({from,to,faces:faces(texture)});
 export function faunaModels(){

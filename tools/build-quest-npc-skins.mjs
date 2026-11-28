@@ -4,7 +4,7 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 import {deflateSync} from 'node:zlib';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),out=resolve(root,'DuneRealmsGUI/npc-skins');mkdirSync(out,{recursive:true});
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),out=resolve(root,'network/content-assets/npc-skins');mkdirSync(out,{recursive:true});
 const colors={
  thufir_hawat:['ba8964','51463f','a0a0a0','25352b','929c65','d6bb77','trim'],
  piter_de_vries:['a69586','433f40','50454c','332d35','6b394f','b9957b','trim'],

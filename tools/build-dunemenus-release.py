@@ -3,9 +3,8 @@ from pathlib import Path
 import hashlib, io, json, shutil, subprocess, sys, urllib.request, zipfile
 root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1]);out.mkdir(parents=True,exist_ok=True)
-url='https://www.dunerealms.com/downloads/DuneRealms-Network-Artwork-v6.zip'
-baseline=urllib.request.urlopen(url,timeout=90).read()
-assert hashlib.sha1(baseline).hexdigest()=='f86189d72abc0690a08e01b7707998fabd961b8d','Pinned pack differs'
+baseline=(root/'network/resource-pack/clean-base.zip').read_bytes()
+assert hashlib.sha256(baseline).hexdigest()=='b52b89a6d437fccc56db756bf7d628839efa76c2a45ab9308db2afc6f8058e55','Clean base differs'
 with zipfile.ZipFile(io.BytesIO(baseline)) as z:
  entries={n:z.read(n) for n in z.namelist() if not n.endswith('/')}
 art=root/'network/resource-pack/shared'
@@ -21,7 +20,8 @@ pack=out/'DuneRealms-Network-Artwork-v7.zip'
 with zipfile.ZipFile(pack,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
  for name,data in sorted(entries.items()):
   zi=zipfile.ZipInfo(name,(2026,11,28,0,0,0));zi.compress_type=zipfile.ZIP_DEFLATED;z.writestr(zi,data)
-shutil.copy2(root/'DuneMenus/build/libs/DuneMenus.jar',out/'DuneMenus.jar')
+for module,name in [('DuneMenus','DuneMenus.jar'),('DuneEss','DuneRealms-Essentials.jar'),('DuneLobby','DuneRealms-Lobby.jar'),('DuneRealms-minecraft-only','DuneRealms-Core.jar'),('JarvisConnector','jarvistranslator.jar')]:
+ shutil.copy2(root/module/'build/libs'/name,out/name)
 shutil.copy2(root/'tools/install-dunemenus-release.py',out/'install-dunemenus-release.py')
 manifest={'source':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),'input_zip_sha256':'6d3cde343ba09fb7088a3a07b0c54c96eeb629c82c527993a76000013c305b60','pack_url':'https://www.dunerealms.com/downloads/'+pack.name,'files':{}}
 for p in sorted(out.iterdir()):

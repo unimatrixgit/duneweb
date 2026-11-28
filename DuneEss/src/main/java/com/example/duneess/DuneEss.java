@@ -291,7 +291,7 @@ public final class DuneEss extends JavaPlugin implements CommandExecutor, TabCom
             String command=entry.getItemMeta().getPersistentDataContainer().get(helpActionKey,PersistentDataType.STRING);
             if(command!=null) actions.put(slot,()->player.performCommand(command.substring(1)));
         }
-        com.example.dunegui.NativeMenus.inventory(this,player,"Dune Field Guide · "+(index+1),menu,actions);
+        com.example.dunegui.MenuPresentation.inventory(this,player,"Dune Field Guide · "+(index+1),menu,actions);
     }
 
     private ItemStack helpItem(Material material, String name, List<String> lore) {
@@ -348,7 +348,7 @@ public final class DuneEss extends JavaPlugin implements CommandExecutor, TabCom
             if(!economy.withdrawPlayer(player,price).transactionSuccess()){player.sendMessage("Not enough Dunemarks, or economy unavailable.");return;}
             player.getInventory().addItem(spice);player.sendMessage(ChatColor.GOLD+"Bought 16 spice for "+economy.format(price)+".");
         });
-        com.example.dunegui.NativeMenus.inventory(this,player,"Spice Seller · +35%",menu,actions);
+        com.example.dunegui.MenuPresentation.inventory(this,player,"Spice Seller · +35%",menu,actions);
     }
 
     private void sellSpice(Player player) {
@@ -393,7 +393,7 @@ public final class DuneEss extends JavaPlugin implements CommandExecutor, TabCom
         }
         java.util.Map<Integer,Runnable> actions=new java.util.HashMap<>();
         for(int i=0;i<PLANETS.size();i++) { String planet=PLANETS.get(i); actions.put(i,()->travel(player,planet)); }
-        com.example.dunegui.NativeMenus.inventory(this,player,"Vaerkring Travel",inventory,actions);
+        com.example.dunegui.MenuPresentation.inventory(this,player,"Vaerkring Travel",inventory,actions);
     }
 
     @EventHandler public void onTravelMenuClick(InventoryClickEvent event) {

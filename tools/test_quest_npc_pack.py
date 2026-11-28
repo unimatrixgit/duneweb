@@ -10,7 +10,7 @@ class NPCPackTest(unittest.TestCase):
         baseline=pathlib.Path(os.environ['DUNE_NPC_BASELINE_DIR'])
         with tempfile.TemporaryDirectory() as tmp:
             output=pathlib.Path(tmp);manifest=npc.build(baseline,output)
-            self.assertEqual(manifest,json.loads((ROOT/'DuneRealmsGUI/npc-skins/manifest.json').read_text()))
+            self.assertEqual(manifest,json.loads((ROOT/'network/content-assets/npc-skins/manifest.json').read_text()))
             for scope,record in manifest['base'].items():
                 old=npc.OLD['base'][scope];path=output/record['filename']
                 self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),record['sha256'])

@@ -2,7 +2,7 @@
 import hashlib, json, pathlib, struct, sys, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-ART = ROOT / 'DuneRealmsGUI/ecology'
+ART = ROOT / 'network/content-assets/ecology'
 ITEMS = ('jerboa_raw_meat', 'jerboa_cooked_meat', 'jerboa_hide', 'jerboa_stew', 'jerboa_water_vial')
 FOOD_ITEMS = ('jerboa_hide_paste', 'jerboa_leather', 'rehydrated_steak', 'spice_paste', 'bio_paste', 'spice_bread', 'spice_dough', 'jerboa_egg', 'spice_cake')
 RABBITS = ('salt', 'white_splotched', 'brown', 'toast', 'gold', 'caerbannog', 'black', 'white')

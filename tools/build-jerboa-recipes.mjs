@@ -31,7 +31,7 @@ const definitions=[
 const roman={1:'I',2:'II',3:'III',4:'IV',6:'VI',7:'VII',8:'VIII',9:'IX',14:'XIV'},colours={common:'&f',uncommon:'&a',rare:'&9',very_rare:'&5',legendary:'&6'};
 const extraIds=new Set(definitions.slice(7).map(d=>d[0]));
 const cakeEffects=[{id:'minecraft:strength',amplifier:0,duration:1200},{id:'minecraft:regeneration',amplifier:0,duration:1200}];
-const itemDir=root+'DuneRealmsGUI/executableitems/arrakis',recipeDir=root+'DuneRealmsGUI/executablecrafting/recipes';mkdirSync(itemDir,{recursive:true});mkdirSync(recipeDir,{recursive:true});
+const itemDir=root+'network/content-assets/executableitems/arrakis',recipeDir=root+'network/content-assets/executablecrafting/recipes';mkdirSync(itemDir,{recursive:true});mkdirSync(recipeDir,{recursive:true});
 function lore(d){return [d[3].replace('_',' ').toUpperCase()+' | MK '+roman[d[4]],'S1 · ARRAKIS',...(d[0]==='jerboa_stew'?['Jerboa meat, enriched with contaminated spice.']:[])];}
 function stack(id){
  const d=definitions.find(d=>d[0]===id);if(!d)throw Error('Unknown ingredient');

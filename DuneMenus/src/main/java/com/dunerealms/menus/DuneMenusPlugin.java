@@ -92,6 +92,13 @@ public final class DuneMenusPlugin extends DuneServicesPlugin implements TabExec
         new WarObjectiveMenu(this, player, target.deepCopy(), capture).open();
     }
 
+    public void openSharedMenu(Player player, String title, org.bukkit.inventory.Inventory model, Map<Integer,Runnable> actions) {
+        if (!getServer().isPrimaryThread() || !player.isOnline() || !player.hasPermission("dunemenus.use")) return;
+        String lower=title.toLowerCase(java.util.Locale.ROOT);
+        String section=lower.contains("travel")||lower.contains("guild")?"travel":lower.contains("exchange")?"exchange":lower.contains("spice")?"spice":lower.contains("quest")?"missions":"hub";
+        new ServiceMenu(this,player,section,title,"",model,actions).open();
+    }
+
     void requestPackStatus(Player player) {
         if (player.isOnline()) player.sendPluginMessage(this, PACK_CONTROL,
                 "common-status".getBytes(java.nio.charset.StandardCharsets.US_ASCII));

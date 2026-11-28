@@ -112,7 +112,7 @@ final class ConfigurableGui {
         }
         opened.put(p.getUniqueId(),page);
         actions.put(p.getUniqueId(),slots);
-        Map<Integer,Runnable> nativeActions=new HashMap<>(); slots.forEach((slot,action)->nativeActions.put(slot,()->execute(p,action))); com.example.dunegui.NativeMenus.inventory(plugin,p,title,inv,nativeActions);
+        Map<Integer,Runnable> nativeActions=new HashMap<>(); slots.forEach((slot,action)->nativeActions.put(slot,()->execute(p,action))); com.example.dunegui.MenuPresentation.inventory(plugin,p,title,inv,nativeActions);
     }
     void click(InventoryClickEvent e) {
         if(!(e.getWhoClicked() instanceof Player p)) return;
@@ -136,7 +136,7 @@ final class ConfigurableGui {
         inventory.setItem(15,officeItem("water","Welvaart House",List.of("Landsraad appointment · water rights",officeHolder(offices,"houseOfWater","Not appointed"))));
         inventory.setItem(13,officeItem("crown","By appointment of the Emperor",List.of(officeHolder(offices,"emperor","Not elected"),"Appointments retain their existing election rules")));
         inventory.setItem(22,item(player,"ARROW","&eBack",List.of()));
-        opened.put(player.getUniqueId(),"appointments");actions.put(player.getUniqueId(),Map.of(22,"open:main"));com.example.dunegui.NativeMenus.inventory(plugin,player,color("&6Landsraad appointments"),inventory,Map.of(22,()->open(player,"main")));
+        opened.put(player.getUniqueId(),"appointments");actions.put(player.getUniqueId(),Map.of(22,"open:main"));com.example.dunegui.MenuPresentation.inventory(plugin,player,color("&6Landsraad appointments"),inventory,Map.of(22,()->open(player,"main")));
     }
     private String officeHolder(Map<String,Object> offices,String key,String empty){Object value=offices.get(key);return value==null?empty:com.example.dunegui.PublicNames.text(String.valueOf(value));}
     void drag(InventoryDragEvent e) {

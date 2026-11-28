@@ -110,7 +110,7 @@ final class ExchangeMenu implements Listener, CommandExecutor, TabCompleter {
         });
         if(p.hasPermission("dune.admin")) button(s,42,Material.COMMAND_BLOCK,"Exchange Administration",()->admin(p));
         button(s,49,Material.BARRIER,"Close",p::closeInventory);
-        com.example.dunegui.NativeMenus.inventory(plugin,p,s.title,s.inventory,s.actions);
+        com.example.dunegui.MenuPresentation.inventory(plugin,p,s.title,s.inventory,s.actions);
     }
     private void planetMenu(Player p) {
         Screen s=screen(p,"Planet Filter");
@@ -118,7 +118,7 @@ final class ExchangeMenu implements Listener, CommandExecutor, TabCompleter {
             String planet=PLANETS.get(i);
             button(s,11+i,Material.COMPASS,planet,()->{planets.put(p.getUniqueId(),planet); browse(p,"all",0,false,false);});
         }
-        com.example.dunegui.NativeMenus.inventory(plugin,p,s.title,s.inventory,s.actions);
+        com.example.dunegui.MenuPresentation.inventory(plugin,p,s.title,s.inventory,s.actions);
     }
     private void admin(Player p) {
         if(!p.hasPermission("dune.admin")) return;
@@ -127,7 +127,7 @@ final class ExchangeMenu implements Listener, CommandExecutor, TabCompleter {
         button(s,24,Material.REDSTONE,"Check Database",()->{
             if(connected(p)) p.sendMessage(ChatColor.GREEN+"Shared Koopkring database connected.");
         });
-        com.example.dunegui.NativeMenus.inventory(plugin,p,s.title,s.inventory,s.actions);
+        com.example.dunegui.MenuPresentation.inventory(plugin,p,s.title,s.inventory,s.actions);
     }
     private ItemStack decode(ExchangeStore.Listing offer) {
         ItemStack item;
@@ -162,7 +162,7 @@ final class ExchangeMenu implements Listener, CommandExecutor, TabCompleter {
             if(rows.isEmpty()) s.inventory.setItem(22,icon(Material.PAPER,"No matching listings","Try another planet or list a held item."));
             if(current>0) button(s,45,Material.ARROW,"Previous",()->browse(p,category,current-1,mine,admin));
             if(rows.size()>28) button(s,53,Material.ARROW,"Next",()->browse(p,category,current+1,mine,admin));
-            com.example.dunegui.NativeMenus.inventory(plugin,p,s.title,s.inventory,s.actions);
+            com.example.dunegui.MenuPresentation.inventory(plugin,p,s.title,s.inventory,s.actions);
         });
     }
     private void confirm(Player p,long id,boolean reclaim) {
@@ -175,7 +175,7 @@ final class ExchangeMenu implements Listener, CommandExecutor, TabCompleter {
             button(s,30,Material.LIME_CONCRETE,reclaim?"Confirm Reclaim":"Confirm Purchase",()->{
                 p.closeInventory(); if(reclaim) cancel(p,id); else buy(p,id);
             });
-            button(s,32,Material.RED_CONCRETE,"Never Mind",()->home(p)); com.example.dunegui.NativeMenus.inventory(plugin,p,s.title,s.inventory,s.actions);
+            button(s,32,Material.RED_CONCRETE,"Never Mind",()->home(p)); com.example.dunegui.MenuPresentation.inventory(plugin,p,s.title,s.inventory,s.actions);
         });
     }
     private boolean fits(Player p,ItemStack item,int amount) {

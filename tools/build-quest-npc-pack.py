@@ -9,8 +9,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location('repair', ROOT / 'tools/build-resourcepack-repair.py')
 repair = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(repair)
-OLD = json.loads((ROOT / 'DuneRealmsGUI/fauna-pack/manifest.json').read_text())
-SKINS = ROOT / 'DuneRealmsGUI/npc-skins'
+OLD = json.loads((ROOT / 'network/content-assets/fauna-pack/manifest.json').read_text())
+SKINS = ROOT / 'network/content-assets/npc-skins'
 
 def build(inputs, output):
     output.mkdir(parents=True, exist_ok=True)

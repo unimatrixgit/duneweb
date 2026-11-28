@@ -14,10 +14,10 @@ export function build(output){
   entries.set(`assets/dunerealms/models/entity/${name}.json`,Buffer.from(JSON.stringify({ambientocclusion:false,...model})));
   entries.set(`assets/dunerealms/items/entity/${name}.json`,Buffer.from(JSON.stringify({model:{type:'minecraft:model',model:`dunerealms:entity/${name}`}})));
  }
- entries.set('assets/dunerealms/textures/entity/jerboa.png',fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),'../DuneRealmsGUI/ecology/textures/jerboa.png')));
- for(const name of ['idle','hurt'])entries.set(`assets/dunerealms/sounds/jerboa_${name}.ogg`,fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),`../DuneRealmsGUI/ecology/sounds/jerboa_${name}.ogg`)));
+ entries.set('assets/dunerealms/textures/entity/jerboa.png',fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),'../network/content-assets/ecology/textures/jerboa.png')));
+ for(const name of ['idle','hurt'])entries.set(`assets/dunerealms/sounds/jerboa_${name}.ogg`,fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),`../network/content-assets/ecology/sounds/jerboa_${name}.ogg`)));
  entries.set('assets/dunerealms/sounds.json',Buffer.from(JSON.stringify(Object.fromEntries(['idle','hurt'].map(name=>[`jerboa.${name}`,{sounds:[`dunerealms:jerboa_${name}`]}])))));
- entries.set('licenses/Runes-and-Dunes-MIT.txt',fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),'../DuneRealmsGUI/ecology/vendor/runes-and-dunes/NOTICE.txt')));
+ entries.set('licenses/Runes-and-Dunes-MIT.txt',fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),'../network/content-assets/ecology/vendor/runes-and-dunes/NOTICE.txt')));
  // Local Windows checkouts and Linux release workers must produce equal bytes.
  for(const [name,bytes]of entries)if(/\.(?:txt|md)$/.test(name))entries.set(name,Buffer.from(bytes.toString('utf8').replaceAll('\r\n','\n')));
  // v5 is the separately pinned, byte-preserving repair of published v4.

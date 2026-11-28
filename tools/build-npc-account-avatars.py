@@ -4,7 +4,7 @@ from PIL import Image
 
 root=Path(__file__).resolve().parents[1]
 atlas=Image.open(root/'website/web/assets/mentat-portraits-atlas-v1.png').convert('RGBA')
-out=root/'DuneRealmsGUI/src/main/resources/mcgui-npc-avatars'
+out=root/'network/content-assets/src/main/resources/mcgui-npc-avatars'
 out.mkdir(parents=True,exist_ok=True)
 width,height=atlas.size
 for i in range(8):

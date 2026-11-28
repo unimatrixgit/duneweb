@@ -7,7 +7,7 @@ def build(base,output):
     with zipfile.ZipFile(base) as source:entries={name:source.read(name) for name in source.namelist() if not name.endswith('/')}
     original=dict(entries)
     for item in ITEMS:
-        data=(ROOT/'DuneRealmsGUI/ecology/food-icons'/f'{item}.png').read_bytes();assert data[:8]==b'\x89PNG\r\n\x1a\n' and data[25]==6
+        data=(ROOT/'network/content-assets/ecology/food-icons'/f'{item}.png').read_bytes();assert data[:8]==b'\x89PNG\r\n\x1a\n' and data[25]==6
         entries[f'assets/dunerealms/textures/item/ecology/{item}.png']=data
         entries[f'assets/dunerealms/models/item/ecology/{item}.json']=json.dumps({'parent':'minecraft:item/generated','textures':{'layer0':f'dunerealms:item/ecology/{item}'}}).encode()
         entries[f'assets/dunerealms/items/ecology/{item}.json']=json.dumps({'model':{'type':'minecraft:model','model':f'dunerealms:item/ecology/{item}'}}).encode()

@@ -5,7 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export function meerkatModels(){
- const source=fs.readFileSync(path.join(root,'DuneRealmsGUI/ecology/vendor/runes-and-dunes/MeerkatModel.java.txt'),'utf8');
+ const source=fs.readFileSync(path.join(root,'network/content-assets/ecology/vendor/runes-and-dunes/MeerkatModel.java.txt'),'utf8');
  const parts=new Map([['partdefinition',{at:[0,0,0],rotation:[0,0,0]}]]),elements=[];
  const numbers=s=>s.split(',').map(x=>Number(x.trim().replace(/F$/,'')));
  for(const statement of source.split(';')){

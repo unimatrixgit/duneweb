@@ -9,7 +9,7 @@ import re
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-OLD_PLANETS = ROOT / 'DuneRealmsGUI/planet-artwork/release-v2'
+OLD_PLANETS = ROOT / 'network/content-assets/planet-artwork/release-v2'
 OLD_NETWORK = '15dfd24bbb1760e04a1df1e0556c15b759353be705fbf2bcc9b377704abcf560'
 OLD_ARRAKIS = '4a906b4e292221997d7870d63d70303d37d7cd41d872cba6bb7c2a170bd88adc'
 BASE_ID = 'a7b5ab7d-d8d8-5b51-b016-71a5f4c00008'

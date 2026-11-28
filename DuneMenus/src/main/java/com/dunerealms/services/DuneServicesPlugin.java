@@ -190,7 +190,7 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
   String title="Spacing Guild · Imperial passage";
   int own=Arrays.asList(IDS).indexOf(house);Screen screen=screen(p,title,0xE330+own);
   var allowedDestinations=quotedDestinations(data.getAsJsonObject("guildQuote"));
-  var routeCards=new ArrayList<DecisionsViewTransport.Card>();
+
   for(int i=0;i<GuildRoutes.ALL.size();i++){
    var route=GuildRoutes.ALL.get(i);boolean allowed=allowedDestinations.contains(route.world());
    String unavailable="Unavailable · another House world";
@@ -201,21 +201,15 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
     screen.inventory.setItem(slot,item.clone());
     if(allowed)screen.actions.put(slot,()->bookPassage(p,data,route.world()));
    }
-   routeCards.add(new DecisionsViewTransport.Card(centre,route.name(),List.of(allowed?
-       (route.house().equals(house)?"Your House":"Imperial passage"):unavailable),allowed,
-       "guild_world_"+route.world()+(allowed?"":"_locked")));
   }
   String cancellation="No fare is taken for a cancelled booking";
   String adviser="Return to your House adviser";
   button(screen,p,45,"Your Mentat",adviser,Material.ARROW,()->mentat(p,data));screen.actions.put(46,screen.actions.get(45));
-  routeCards.add(new DecisionsViewTransport.Card(45,"Your Mentat",List.of(adviser),true));
   button(screen,p,49,"Cancel booking",cancellation,Material.BARRIER,()->{cancelBooking(p);travelMenu(p,data);});
   for(int slot:new int[]{48,50})screen.actions.put(slot,screen.actions.get(49));
-  routeCards.add(new DecisionsViewTransport.Card(49,"Cancel booking",List.of(cancellation),true));
   if(guild!=null){
    String bookingLabel=booked==null?"Book passage":"Review booked passage";
    button(screen,p,53,bookingLabel,detail,Material.EMERALD,()->bookPassage(p,data));screen.actions.put(52,screen.actions.get(53));
-   routeCards.add(new DecisionsViewTransport.Card(53,bookingLabel,List.of(),true));
   }
   String nativeDetail=detail;
   if(booked!=null)nativeDetail+="\nBooked to "+booked.world()+" · "+String.format(Locale.ROOT,"%.2f DM",booked.fare()/100.0);
@@ -338,7 +332,7 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
  }
  private static void menuArt(ItemStack item,String artwork){var meta=item.getItemMeta();meta.getPersistentDataContainer().set(new NamespacedKey("dunerealms","menu_art"),PersistentDataType.STRING,artwork);item.setItemMeta(meta);}
  private void report(Player p){p.closeInventory();p.sendMessage(Component.text("Open your Mentat Report →",NamedTextColor.GOLD).clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl("https://clans.dunerealms.com/#quests/quests")));}
- private Screen screen(Player p,String title,int glyph){Screen s=new Screen(p);Component heading=guiPackLoaded.contains(p.getUniqueId())?Component.text(GuiArtwork.background(glyph),NamedTextColor.WHITE).font(Key.key("dunerealms:house_selector")):Component.text(title,NamedTextColor.GOLD);s.inventory=Bukkit.createInventory(s,54,heading);return s;}
+ private Screen screen(Player p,String title,int glyph){Screen s=new Screen(p);Component heading=Component.text(title,NamedTextColor.GOLD);s.inventory=Bukkit.createInventory(s,54,heading);return s;}
  private ItemStack icon(String title,String description,Material material){ItemStack item=new ItemStack(material);var meta=item.getItemMeta();meta.displayName(Component.text(title,NamedTextColor.GOLD));meta.lore(List.of(Component.text(description,NamedTextColor.GRAY)));item.setItemMeta(meta);return item;}
  private void button(Screen s,Player p,int slot,String title,String description,Material material,Runnable action){s.inventory.setItem(slot,icon(title,description,material));s.actions.put(slot,action);}
  private void expire(Screen screen){Bukkit.getScheduler().runTaskLater(this,screen.gate::expire,2400L);}

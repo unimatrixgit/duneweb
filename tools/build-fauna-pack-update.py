@@ -3,8 +3,8 @@ import argparse,json,pathlib,importlib.util,hashlib
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 SPEC=importlib.util.spec_from_file_location('repair',ROOT/'tools/build-resourcepack-repair.py')
 repair=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(repair)
-OLD=json.loads((ROOT/'DuneRealmsGUI/resourcepack-repair/manifest.json').read_text())
-ART=ROOT/'DuneRealmsGUI/ecology'
+OLD=json.loads((ROOT/'network/content-assets/resourcepack-repair/manifest.json').read_text())
+ART=ROOT/'network/content-assets/ecology'
 ITEMS=('jerboa_egg','chukka_egg','chukka_raw_meat','chukka_cooked_meat','dunesponge','dunesponge_filled','farmers_bucket','blood_vial','water_of_life')
 JERBOAS=('jerboa','jerboa_walk_left','jerboa_walk_right','jerboa_curled')
 def add_items(entries):

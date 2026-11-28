@@ -38,20 +38,20 @@ def model_refs(value):
 
 class RepairTest(unittest.TestCase):
     def test_delivery_pins_match_the_immutable_manifest(self):
-        manifest=json.loads((ROOT/'DuneRealmsGUI/resourcepack-repair/manifest.json').read_text())
-        active=json.loads((ROOT/'DuneRealmsGUI/fauna-pack/manifest.json').read_text())
+        manifest=json.loads((ROOT/'network/content-assets/resourcepack-repair/manifest.json').read_text())
+        active=json.loads((ROOT/'network/content-assets/fauna-pack/manifest.json').read_text())
         manifest['base'].update(active['base'])
         manifest['planets'].update(active['planets'])
-        npc=json.loads((ROOT/'DuneRealmsGUI/npc-skins/manifest.json').read_text())
+        npc=json.loads((ROOT/'network/content-assets/npc-skins/manifest.json').read_text())
         self.assertEqual(npc['baseId'],manifest['baseId'])
         manifest['base'].update(npc['base'])
-        beta=json.loads((ROOT/'DuneRealmsGUI/beta-artwork/manifest.json').read_text())
+        beta=json.loads((ROOT/'network/content-assets/beta-artwork/manifest.json').read_text())
         self.assertEqual(beta['baseId'],manifest['baseId'])
         self.assertEqual(beta['base']['world'],beta['base']['lobby'])
         manifest['base'].update(beta['base'])
         manifest['planets'].update(beta['planets'])
-        resources=ROOT/'DuneRealmsGUI/src/main/resources'
-        java=ROOT/'DuneRealmsGUI/src/main/java/com/dunerealms/gui'
+        resources=ROOT/'network/content-assets/src/main/resources'
+        java=ROOT/'network/content-assets/src/main/java/com/dunerealms/gui'
         network=(resources/'gui-pack.yml').read_text()
         policy=(java/'NetworkArtworkPolicy.java').read_text()
         material=(resources/'planet-textures.yml').read_text()
@@ -105,7 +105,7 @@ class RepairTest(unittest.TestCase):
         old=unpack(network); old_arrakis=unpack(arrakis)
         with tempfile.TemporaryDirectory() as tmp:
             out=pathlib.Path(tmp); manifest=repair.build(network,arrakis,out)
-            self.assertEqual(manifest,json.loads((ROOT/'DuneRealmsGUI/resourcepack-repair/manifest.json').read_text()))
+            self.assertEqual(manifest,json.loads((ROOT/'network/content-assets/resourcepack-repair/manifest.json').read_text()))
             world=unpack(out/manifest['base']['world']['filename'])
             lobby=unpack(out/manifest['base']['lobby']['filename'])
             self.assertEqual({k:v for k,v in lobby.items() if k!='pack.mcmeta'},{k:v for k,v in old.items() if k!='pack.mcmeta'})

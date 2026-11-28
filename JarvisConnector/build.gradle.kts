@@ -15,7 +15,7 @@ tasks.jar { archiveFileName.set("jarvistranslator.jar") }
 
 
 tasks.processResources {
- from(rootProject.file("../DuneRealmsGUI/planet-artwork/profiles.json")) {
+ from(rootProject.file("../network/content-assets/planet-artwork/profiles.json")) {
   rename { "planet-item-profiles.json" }
  }
 }

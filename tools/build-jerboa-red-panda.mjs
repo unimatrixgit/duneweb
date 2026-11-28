@@ -8,7 +8,7 @@ const bounds=points=>({from:[0,1,2].map(i=>Math.min(...points.map(p=>p[i]))),to:
 const uv=(...n)=>n.map(v=>v/4);
 const scaleVec=([x,y,z])=>[8+(x-8)*.68,y*.68,8+(z-8)*.68];
 export function redPandaJerboaModels(){
- const source=fs.readFileSync(path.join(root,'DuneRealmsGUI/ecology/vendor/runes-and-dunes/RedPandaModel.java.txt'),'utf8');
+ const source=fs.readFileSync(path.join(root,'network/content-assets/ecology/vendor/runes-and-dunes/RedPandaModel.java.txt'),'utf8');
  const parts=new Map([['partdefinition',{at:[0,0,0]}]]),elements=[];
  const numbers=s=>s.split(',').map(x=>Number(x.trim().replace(/F$/,'')));
  for(const statement of source.split(';')){

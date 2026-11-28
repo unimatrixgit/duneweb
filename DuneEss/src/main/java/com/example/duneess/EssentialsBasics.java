@@ -1,6 +1,6 @@
 package com.example.duneess;
 
-import com.example.dunegui.NativeMenus;
+import com.example.dunegui.MenuPresentation;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.command.*;
@@ -79,20 +79,20 @@ final class EssentialsBasics implements CommandExecutor, TabCompleter, Listener 
         p.teleportAsync(location).thenAccept(success->{ if(!success) p.sendMessage("Teleportation failed. Try again."); });
     }
     void menu(Player p) {
-        List<NativeMenus.Choice> choices=new ArrayList<>();
-        choices.add(new NativeMenus.Choice("Set home","Save your current position as home.",()->p.performCommand("sethome")));
-        choices.add(new NativeMenus.Choice("Homes","Choose a saved home on this backend.",()->homeMenu(p)));
-        choices.add(new NativeMenus.Choice("Spawn","Return to this world's spawn.",()->p.performCommand("spawn")));
-        choices.add(new NativeMenus.Choice("Guild servers","Travel using existing Solaris fares and permissions.",()->p.performCommand("duneess travel")));
-        choices.add(new NativeMenus.Choice("Solaris","Show your balance.",()->p.performCommand("duneess balance")));
-        choices.add(new NativeMenus.Choice("Koopkring Exchange","Buy, list and reclaim items.",()->p.performCommand("exchange")));
-        choices.add(new NativeMenus.Choice("Help","Open the Dune Field Guide.",()->p.performCommand("duneess help menu")));
-        NativeMenus.show(plugin,p,"DuneRealms Essentials","Solaris: "+plugin.economy().format(plugin.economy().getBalance(p)),choices);
+        List<MenuPresentation.Choice> choices=new ArrayList<>();
+        choices.add(new MenuPresentation.Choice("Set home","Save your current position as home.",()->p.performCommand("sethome")));
+        choices.add(new MenuPresentation.Choice("Homes","Choose a saved home on this backend.",()->homeMenu(p)));
+        choices.add(new MenuPresentation.Choice("Spawn","Return to this world's spawn.",()->p.performCommand("spawn")));
+        choices.add(new MenuPresentation.Choice("Guild servers","Travel using existing Solaris fares and permissions.",()->p.performCommand("duneess travel")));
+        choices.add(new MenuPresentation.Choice("Solaris","Show your balance.",()->p.performCommand("duneess balance")));
+        choices.add(new MenuPresentation.Choice("Koopkring Exchange","Buy, list and reclaim items.",()->p.performCommand("exchange")));
+        choices.add(new MenuPresentation.Choice("Help","Open the Dune Field Guide.",()->p.performCommand("duneess help menu")));
+        MenuPresentation.show(plugin,p,"DuneRealms Essentials","Solaris: "+plugin.economy().format(plugin.economy().getBalance(p)),choices);
     }
     private void homeMenu(Player p) {
-        List<NativeMenus.Choice> choices=names(p).stream().sorted().map(name->new NativeMenus.Choice(name,"Teleport to this saved home.",()->p.performCommand("home "+name))).toList();
+        List<MenuPresentation.Choice> choices=names(p).stream().sorted().map(name->new MenuPresentation.Choice(name,"Teleport to this saved home.",()->p.performCommand("home "+name))).toList();
         if(choices.isEmpty()) p.sendMessage("You have no homes. Use /sethome [name].");
-        else NativeMenus.show(plugin,p,"Your homes",choices);
+        else MenuPresentation.show(plugin,p,"Your homes",choices);
     }
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args) {
         if(!(sender instanceof Player p)) { sender.sendMessage("Use this command in-game."); return true; }

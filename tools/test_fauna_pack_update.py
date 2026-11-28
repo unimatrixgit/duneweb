@@ -27,7 +27,7 @@ class FaunaPackTest(unittest.TestCase):
         baseline=pathlib.Path(os.environ['DUNE_FAUNA_BASELINE_DIR'])
         with tempfile.TemporaryDirectory() as tmp:
             output=pathlib.Path(tmp);manifest=fauna.build(baseline,output)
-            self.assertEqual(manifest,json.loads((ROOT/'DuneRealmsGUI/fauna-pack/manifest.json').read_text()))
+            self.assertEqual(manifest,json.loads((ROOT/'network/content-assets/fauna-pack/manifest.json').read_text()))
             for category in ('base','planets'):
                 for scope,record in manifest[category].items():
                     path=output/record['filename'];self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),record['sha256'])

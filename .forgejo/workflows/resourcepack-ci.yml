@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'DuneRealmsGUI/**'
+      - 'network/content-assets/**'
       - 'tools/build-resourcepack-repair.py'
       - 'tools/test_resourcepack_repair.py'
       - 'tools/build-arrakis-fauna-pack.mjs'

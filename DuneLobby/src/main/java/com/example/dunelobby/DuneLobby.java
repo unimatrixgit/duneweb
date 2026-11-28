@@ -202,8 +202,8 @@ public final class DuneLobby extends JavaPlugin implements Listener, CommandExec
         for(int i=0;i<LobbyBuilder.PADS.length;i++) { int[] p=LobbyBuilder.PADS[i]; if(Math.abs(x-p[0])<=3 && z>=p[1]-9 && z<=p[1]-7) { departure(e.getPlayer(),LobbyBuilder.PLANETS.get(i)); return; } }
         if(b.getType()==Material.LECTERN) {
             boolean rules=z>0; List<String> text=getConfig().getStringList(rules?"rules":"news");
-            com.example.dunegui.NativeMenus.show(this,e.getPlayer(),rules?"Guild Charter":"Guild News",String.join("\n\n",text),List.of(
-                new com.example.dunegui.NativeMenus.Choice("Close","",e.getPlayer()::closeInventory)));
+            com.example.dunegui.MenuPresentation.show(this,e.getPlayer(),rules?"Guild Charter":"Guild News",String.join("\n\n",text),List.of(
+                new com.example.dunegui.MenuPresentation.Choice("Close","",e.getPlayer()::closeInventory)));
 
         }
     }
@@ -211,9 +211,9 @@ public final class DuneLobby extends JavaPlugin implements Listener, CommandExec
         TravelMenu menu=new TravelMenu(planet); ItemStack confirm=new ItemStack(Material.LIME_CONCRETE); ItemMeta meta=confirm.getItemMeta();
         meta.setDisplayName("Confirm departure: "+planet); meta.setLore(List.of("DuneEss fares and access rules apply when installed.")); confirm.setItemMeta(meta);
         menu.inventory.setItem(4,confirm);
-        com.example.dunegui.NativeMenus.show(this,player,"Guild departure",List.of(
-            new com.example.dunegui.NativeMenus.Choice("Confirm departure: "+planet,"DuneEss fares and access rules apply.",()->depart(player,planet)),
-            new com.example.dunegui.NativeMenus.Choice("Cancel","",player::closeInventory)));
+        com.example.dunegui.MenuPresentation.show(this,player,"Guild departure",List.of(
+            new com.example.dunegui.MenuPresentation.Choice("Confirm departure: "+planet,"DuneEss fares and access rules apply.",()->depart(player,planet)),
+            new com.example.dunegui.MenuPresentation.Choice("Cancel","",player::closeInventory)));
     }
     private void depart(Player player,String planet) {
         long now=System.currentTimeMillis(); if(now-travelCooldown.getOrDefault(player.getUniqueId(),0L)<5000) return;

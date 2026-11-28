@@ -4,7 +4,7 @@ No game texture pixels are reused; the UV canvas follows the native chicken mode
 from PIL import Image, ImageDraw
 from pathlib import Path
 import random
-ROOT=Path(__file__).resolve().parents[1]/'DuneRealmsGUI/ecology'
+ROOT=Path(__file__).resolve().parents[1]/'network/content-assets/ecology'
 FOOD=ROOT/'food-icons'; FOOD.mkdir(exist_ok=True)
 TEX=ROOT/'textures'; TEX.mkdir(exist_ok=True)
 def save(name,draw):

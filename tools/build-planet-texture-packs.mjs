@@ -7,7 +7,7 @@ import {deflateRawSync} from 'node:zlib';
 import {sandEntries} from './flat-sand.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const art=path.join(root,'DuneRealmsGUI/planet-artwork');
+const art=path.join(root,'network/content-assets/planet-artwork');
 const source=path.join(art,'pixel-perfection-ce');
 export const profiles=JSON.parse(fs.readFileSync(path.join(art,'profiles.json'),'utf8'));
 const prefix='assets/minecraft/textures/';
