@@ -5,11 +5,15 @@ import java.util.function.IntConsumer;
 import org.bukkit.entity.Player;
 
 /**
- * Bukkit service for an optional Java fullscreen provider. The provider owns its
+ * Bukkit service for an optional Java fullscreen roleplay provider. It owns its
  * runtime-specific packet support and closes its scene before returning input.
  */
 public interface DecisionsViewTransport {
-    record Card(int slot, String title, List<String> lore, boolean actionable) {
+    record Card(int slot, String title, List<String> lore, boolean actionable, String material) {
+        public Card(int slot, String title, List<String> lore, boolean actionable) {
+            this(slot, title, lore, actionable, "");
+        }
+
         public Card {
             lore = List.copyOf(lore);
         }

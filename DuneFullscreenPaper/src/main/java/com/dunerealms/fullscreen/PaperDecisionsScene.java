@@ -45,12 +45,14 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
 
     private record Tile(MapId map, BufferedImage normal, BufferedImage focused) {}
     private record Page(int index, List<Card> cards) {}
+    private record Roleplay(String heading, String contact, Card portrait, Card world, Card summary) {}
 
     private static final class Scene {
         final Player viewer;
         final Location original;
         final boolean gravity;
         final Document document;
+        final Roleplay roleplay;
         final IntConsumer select;
         final Runnable dismiss;
         final List<Entity> entities = new ArrayList<>();
@@ -62,14 +64,15 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
         volatile boolean closed;
         boolean positioning;
 
-        Scene(Player viewer, Document document, IntConsumer select, Runnable dismiss) {
+        Scene(Player viewer, Document document, Roleplay roleplay, IntConsumer select, Runnable dismiss) {
             this.viewer = viewer;
             this.document = document;
+            this.roleplay = roleplay;
             this.select = select;
             this.dismiss = dismiss;
             original = viewer.getLocation();
             gravity = viewer.hasGravity();
-            page = page(document, 0);
+            page = page(this.document, 0);
         }
     }
 
@@ -84,7 +87,10 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
         var pipeline = player.getHandle().connection.connection.channel.pipeline();
         if (pipeline.get("packet_handler") == null || pipeline.get(INPUT) != null) return false;
 
-        Scene scene = new Scene(viewer, document, select, dismiss);
+        Roleplay roleplay = roleplay(document);
+        Document visibleDocument = presentable(document, roleplay);
+        if (roleplay != null && !fitsRoleplay(visibleDocument, roleplay)) return false;
+        Scene scene = new Scene(viewer, visibleDocument, roleplay, select, dismiss);
         var origin = scene.original;
         var viewpoint = new Location(origin.getWorld(), origin.getBlockX() + .5, origin.getBlockY() + 6,
             origin.getBlockZ() + .5, 0, 0);
@@ -202,7 +208,7 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
 
     private void paint(Scene scene, boolean initial) {
         var cards = scene.page.cards;
-        BufferedImage art = artwork(cards);
+        BufferedImage art = artwork(scene, cards);
         scene.buttons.clear();
         scene.focus = null;
         for (int row = 0; row < ROWS; row++) {
@@ -360,30 +366,36 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
         }
     }
 
-    private BufferedImage artwork(List<Card> cards) {
+    private BufferedImage artwork(Scene scene, List<Card> cards) {
         var image = new BufferedImage(COLS * 128, ROWS * 128, BufferedImage.TYPE_INT_RGB);
         var draw = image.createGraphics();
         try {
-            draw.setColor(new Color(25, 40, 46));
+            draw.setColor(scene.roleplay == null ? new Color(25, 40, 46) : new Color(9, 33, 24));
             draw.fillRect(0, 0, image.getWidth(), image.getHeight());
             draw.setColor(new Color(237, 199, 105));
             draw.setStroke(new BasicStroke(7));
             draw.drawRect(445, 335, 518, 455);
             draw.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 38));
-            draw.drawString("YOUR DECISIONS", 523, 372);
+            String heading = scene.roleplay == null ? "YOUR DECISIONS" : scene.roleplay.heading;
+            int headlineWidth = draw.getFontMetrics().stringWidth(heading);
+            draw.drawString(heading, (image.getWidth() - headlineWidth) / 2, 372);
+            if (scene.roleplay != null) drawRoleplay(draw, scene);
             for (int index = 0; index < cards.size(); index++) {
                 Card card = cards.get(index);
                 if (card.slot() == EMPTY) continue;
                 int x = (index % 2 == 0 ? 4 : 6) * 128;
                 int y = (3 + index / 2) * 128;
-                draw.setColor(card.actionable() ? new Color(52, 93, 107) : new Color(55, 63, 66));
+                draw.setColor(card.actionable()
+                    ? scene.roleplay == null ? new Color(52, 93, 107) : new Color(38, 80, 61)
+                    : new Color(55, 63, 66));
                 draw.fillRect(x, y + 3, 128, 122);
                 draw.setColor(Color.WHITE);
                 draw.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
                 writeWrapped(draw, card.title(), x + 7, y + 25, 114, 3);
-                if (!card.lore().isEmpty()) {
+                String lore = displayLore(scene.roleplay, card);
+                if (!lore.isBlank()) {
                     draw.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
-                    writeWrapped(draw, card.lore().getFirst(), x + 7, y + 76, 114, 3);
+                    writeWrapped(draw, lore, x + 7, y + (card.slot() < 0 ? 45 : 76), 114, 3);
                 }
             }
         } finally {
@@ -392,20 +404,117 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
         return image;
     }
 
+    private static Roleplay roleplay(Document document) {
+        String[] title = document.title().split(" · ", 2);
+        if (title.length != 2) return null;
+        String heading = switch (title[0]) {
+            case "NPC dashboard" -> "YOUR MISSIONS";
+            case "NPC next quest" -> "YOUR NEXT MISSION";
+            case "NPC turn-in" -> document.cards().stream().anyMatch(card ->
+                card.actionable() && (card.title().equals("Claim verified reward") || card.title().equals("Next quest")))
+                ? "MISSION COMPLETE" : "MISSION TURN-IN";
+            default -> null;
+        };
+        if (heading == null) return null;
+        var portrait = document.cards().stream().filter(card -> card.material().matches("npc_avatar_[0-7]")).findFirst().orElse(null);
+        var world = document.cards().stream().filter(card -> card.material().matches("npc_world_[a-z_]+")).findFirst().orElse(null);
+        var summary = document.description().isBlank() ? document.cards().stream()
+            .filter(card -> card.material().equals("npc_summary")).findFirst().orElse(null) : null;
+        return new Roleplay(heading, portrait == null ? title[1] : portrait.title(), portrait, world, summary);
+    }
+
+    private static Document presentable(Document document, Roleplay roleplay) {
+        if (roleplay == null) return document;
+        var cards = document.cards().stream()
+            .filter(card -> card.actionable() || card != roleplay.portrait && card != roleplay.world && card != roleplay.summary)
+            .toList();
+        return new Document(document.title(), document.description(), cards);
+    }
+
+    private static String displayLore(Roleplay roleplay, Card card) {
+        if (card.lore().isEmpty()) return "";
+        if (roleplay == null || card.slot() < 0) return card.lore().getFirst();
+        if (!card.actionable()) return String.join(" ", card.lore());
+        return roleplay.heading.equals("YOUR MISSIONS") && card.slot() >= 9 && card.slot() < 45
+            ? card.lore().getFirst() : "";
+    }
+
+    private static boolean fitsRoleplay(Document document, Roleplay roleplay) {
+        var graphics = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();
+        try {
+            graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+            if (!wrap(graphics, roleplay.contact, 112, 2).complete) return false;
+            for (Card card : document.cards()) {
+                graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+                if (!wrap(graphics, card.title(), 114, 3).complete) return false;
+                graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
+                String lore = displayLore(roleplay, card);
+                if (!wrap(graphics, lore, 114, 3).complete) return false;
+            }
+            graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
+            String summary = roleplay.summary == null ? document.description() : String.join(" ", roleplay.summary.lore());
+            return wrap(graphics, summary, 112, 8).complete;
+        } finally {
+            graphics.dispose();
+        }
+    }
+
+    private void drawRoleplay(java.awt.Graphics2D draw, Scene scene) {
+        var role = scene.roleplay;
+        draw.setColor(new Color(23, 56, 40));
+        draw.fillRect(644, 389, 120, 232);
+        String asset = role.portrait == null ? "npc_avatar_7" : role.portrait.material();
+        drawSceneArt(draw, asset, 650, 395, 108, 83);
+        draw.setColor(new Color(250, 226, 169));
+        draw.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+        writeWrapped(draw, role.contact, 648, 498, 112, 2);
+        draw.setColor(Color.WHITE);
+        draw.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
+        String summary = role.summary == null ? scene.document.description() : String.join(" ", role.summary.lore());
+        if (summary.isBlank() && role.world != null) drawSceneArt(draw, role.world.material(), 650, 518, 108, 78);
+        else writeWrapped(draw, summary, 648, 532, 112, 8);
+    }
+
+    private void drawSceneArt(java.awt.Graphics2D draw, String asset, int x, int y, int width, int height) {
+        try (var stream = DecisionsViewTransport.class.getResourceAsStream("/mcgui-npc-avatars/" + asset + ".png")) {
+            if (stream == null) return;
+            var image = javax.imageio.ImageIO.read(stream);
+            if (image == null) return;
+            double scale = Math.min((double) width / image.getWidth(), (double) height / image.getHeight());
+            int w = (int) Math.round(image.getWidth() * scale), h = (int) Math.round(image.getHeight() * scale);
+            draw.drawImage(image, x + (width - w) / 2, y + (height - h) / 2, w, h, null);
+        } catch (java.io.IOException error) {
+            plugin.getLogger().warning("Could not render quest artwork: " + asset);
+        }
+    }
+
+    private record Wrapped(List<String> lines, boolean complete) {}
+
     private static void writeWrapped(java.awt.Graphics2D draw, String text, int x, int y, int width, int lines) {
+        int lineHeight = draw.getFontMetrics().getHeight();
+        for (String line : wrap(draw, text, width, lines).lines()) {
+            draw.drawString(line, x, y);
+            y += lineHeight;
+        }
+    }
+
+    private static Wrapped wrap(java.awt.Graphics2D draw, String text, int width, int lines) {
         var metrics = draw.getFontMetrics();
-        String remaining = text.strip();
-        for (int line = 0; line < lines && !remaining.isEmpty(); line++) {
+        var result = new ArrayList<String>();
+        String remaining = text.strip().replaceAll("\\s+", " ");
+        while (result.size() < lines && !remaining.isEmpty()) {
             int end = remaining.length();
             while (end > 1 && metrics.stringWidth(remaining.substring(0, end)) > width) end--;
             if (end < remaining.length()) {
                 int wordBreak = remaining.lastIndexOf(' ', end);
                 if (wordBreak > 0) end = wordBreak;
             }
-            draw.drawString(remaining.substring(0, end), x, y + line * metrics.getHeight());
+            result.add(remaining.substring(0, end));
             remaining = remaining.substring(end).stripLeading();
         }
+        return new Wrapped(List.copyOf(result), remaining.isEmpty());
     }
+
     private BufferedImage focused(BufferedImage normal) {
         var image = new BufferedImage(128, 128, BufferedImage.TYPE_INT_RGB);
         var draw = image.createGraphics();
