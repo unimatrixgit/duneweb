@@ -395,8 +395,7 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
             paint(scene, false);
             return;
         }
-        finish(scene, true, false);
-        scene.select.accept(slot);
+        finish(scene, true, true, () -> scene.select.accept(slot));
     }
 
     @EventHandler public void swap(PlayerSwapHandItemsEvent event) {
@@ -430,29 +429,48 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
     }
 
     private void finish(Scene scene, boolean restoreLocation, boolean dismiss) {
+        finish(scene, restoreLocation, dismiss, null);
+    }
+
+    private void finish(Scene scene, boolean restoreLocation, boolean dismiss, Runnable selection) {
         if (scene.closed) return;
         scene.closed = true;
-        scenes.remove(scene.viewer.getUniqueId(), scene);
         Player viewer = scene.viewer;
+        scenes.remove(viewer.getUniqueId(), scene);
         var handle = ((CraftPlayer) viewer).getHandle();
         var connection = handle.connection;
-        var pipeline = connection.connection.channel.pipeline();
-        try {
-            if (pipeline.get(INPUT) != null) pipeline.remove(INPUT);
-            if (viewer.isOnline() && !scene.entities.isEmpty()) {
-                if (scene.presentationMasked) {
-                    maskHands(handle, false);
-                    sidebar(viewer, false);
-                }
-                connection.send(new ClientboundSetCameraPacket(handle));
-                if (scene.mountId != 0) connection.send(passengers(scene.mountId));
-                connection.send(new ClientboundRemoveEntitiesPacket(scene.entities.stream().mapToInt(Entity::getId).toArray()));
-            }
-        } finally {
-            viewer.setGravity(scene.gravity);
-            if (restoreLocation) viewer.teleport(scene.original);
-            if (dismiss) scene.dismiss.run();
-        }
+        boolean removePresentation = viewer.isOnline() && !scene.entities.isEmpty();
+        Runnable terminal = dismiss ? scene.dismiss : () -> {};
+        SceneTeardown.run(
+            () -> !restoreLocation || (viewer.isOnline() &&
+                Objects.equals(viewer.getWorld(), scene.original.getWorld()) &&
+                SceneTeardown.restore(positionOf(scene.original), () -> viewer.teleport(scene.original),
+                    () -> positionOf(viewer.getLocation()))),
+            selection,
+            terminal,
+            () -> {
+                if (viewer.isOnline()) viewer.sendMessage(selection == null
+                    ? "The fullscreen view closed, but your original position could not be restored."
+                    : "The fullscreen view could not close normally. Your action was not run.");
+            },
+            error -> plugin.getLogger().warning("Fullscreen teardown failed: " + error),
+            () -> {
+                var pipeline = connection.connection.channel.pipeline();
+                if (pipeline.get(INPUT) != null) pipeline.remove(INPUT);
+            },
+            () -> { if (removePresentation && scene.presentationMasked) maskHands(handle, false); },
+            () -> { if (removePresentation && scene.presentationMasked) sidebar(viewer, false); },
+            () -> { if (removePresentation) connection.send(new ClientboundSetCameraPacket(handle)); },
+            () -> { if (removePresentation && scene.mountId != 0) connection.send(passengers(scene.mountId)); },
+            () -> {
+                if (removePresentation)
+                    connection.send(new ClientboundRemoveEntitiesPacket(scene.entities.stream().mapToInt(Entity::getId).toArray()));
+            },
+            () -> viewer.setGravity(scene.gravity));
+    }
+
+    private static SceneTeardown.Position positionOf(Location location) {
+        return new SceneTeardown.Position(location.getWorld().getUID(), location.getX(), location.getY(), location.getZ());
     }
 
     private BufferedImage artwork(Scene scene) {
