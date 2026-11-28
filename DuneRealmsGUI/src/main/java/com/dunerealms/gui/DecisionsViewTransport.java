@@ -19,7 +19,14 @@ public interface DecisionsViewTransport {
         }
     }
 
-    record Document(String title, String description, List<Card> cards) {
+    enum Style { AUTO, ORGANISATION, EXCHANGE, HOUSE }
+    record Identity(String logo, String mentat, int portrait) {}
+
+    record Document(String title, String description, List<Card> cards, Style style, Identity identity) {
+        public Document(String title, String description, List<Card> cards) {
+            this(title, description, cards, Style.AUTO, null);
+        }
+
         public Document {
             cards = List.copyOf(cards);
         }
