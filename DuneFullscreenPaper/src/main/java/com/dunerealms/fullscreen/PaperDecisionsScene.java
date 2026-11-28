@@ -515,7 +515,7 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
             draw.drawRect(445, 335, 518, 374);
 
             String heading = scene.roleplay != null ? scene.roleplay.heading :
-                scene.document.style() == Style.AUTO ? "YOUR DECISIONS" : styledTitle(scene.document);
+                scene.document.style() == Style.AUTO ? scene.document.title() : styledTitle(scene.document);
             setHeadingFont(draw, scene.document.style(), heading);
             int headlineWidth = draw.getFontMetrics().stringWidth(heading);
             draw.drawString(heading, (image.getWidth() - headlineWidth) / 2, 372);
