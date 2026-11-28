@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {build,profiles,textureEntries,protectedTextures,zip} from './build-planet-texture-packs.mjs';
 import {sandPalettes} from './flat-sand.mjs';
+import {NOTE_SERIES,COIN_SERIES} from '../website/control-panel/public/cp-v2/dunemark-catalogue.mjs';
 import {centralPackEntries,mergePackAssets} from './build-central-resource-pack.mjs';
 
 function chunks(png,type){const found=[];for(let i=8;i<png.length;){const n=png.readUInt32BE(i);if(png.subarray(i+4,i+8).toString()===type)found.push(png.subarray(i+8,i+8+n));i+=12+n;}return Buffer.concat(found);}
@@ -193,4 +194,21 @@ test('identical imperial atlas artwork shares a texture while retaining both spr
  const direct=new Map(fixture);
  direct.set('assets/dunerealms/font/direct.json',Buffer.from(JSON.stringify({providers:[{file:legacy+'.png'}]})));
  assert(centralPackEntries(direct,()=>new Map()).has(oldFile));
+});
+
+test('every official Dunemark piece has a complete central-pack model and texture',()=>{
+ const root=new URL('../network/resource-pack/shared/assets/dunerealms/',import.meta.url);
+ const ids=[...NOTE_SERIES.map(([value])=>'note_'+value),...COIN_SERIES.map(([id])=>'coin_'+id.replaceAll('-','_')),
+  'note_0_leto','note_0_house'];
+ assert.equal(ids.length,21);
+ for(const id of ids){
+  const definition=JSON.parse(fs.readFileSync(new URL('items/currency/'+id+'.json',root)));
+  assert.equal(definition.model.model,'dunerealms:item/currency/'+id);
+  const model=JSON.parse(fs.readFileSync(new URL('models/item/currency/'+id+'.json',root)));
+  assert.equal(model.textures.layer0,'dunerealms:item/currency/'+id);
+  const png=fs.readFileSync(new URL('textures/item/currency/'+id+'.png',root));
+  assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.equal(png.readUInt32BE(16),64);
+  assert.equal(png.readUInt32BE(20),64);
+ }
 });
