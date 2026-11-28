@@ -31,7 +31,7 @@ export function mergePackAssets(base,sources){
    if(!/^assets\/[a-z0-9_.-]+\/[a-z0-9_./-]+$/.test(name)||name.split('/').some(part=>!part||part==='.'||part==='..'))
     throw Error('Invalid resource asset path: '+name);
    if(!merged.has(name)){
-    merged.set(name,bytes);
+    merged.set(name,name.endsWith('.json')?Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n')):bytes);
     continue;
    }
    const mapping=/^assets\/[^/]+\/(?:lang\/[^/]+\.json|sounds\.json)$/.test(name);
