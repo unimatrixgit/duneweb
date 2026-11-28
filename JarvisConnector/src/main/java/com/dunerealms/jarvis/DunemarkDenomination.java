@@ -56,6 +56,10 @@ public enum DunemarkDenomination {
     public int mark() { return mark; }
     public ItemRarity rarity() { return rarity; }
 
+    boolean isCirculating() {
+        return this != COIN_SILVER && this != COIN_GOLD && faceMinor > 0;
+    }
+
     public ItemStack displayItem() {
         var item = new ItemStack(Material.PAPER);
         var meta = item.getItemMeta();

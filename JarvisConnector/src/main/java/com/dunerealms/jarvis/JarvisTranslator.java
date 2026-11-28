@@ -62,6 +62,10 @@ public final class JarvisTranslator extends JavaPlugin implements Listener {
     public long exchangePublish(org.bukkit.entity.Player p,JsonObject permit,UUID request,org.bukkit.inventory.ItemStack expected,int slot,int amount,long price)throws Exception{return exchangeInventory.publish(p,permit,request,expected,slot,amount,price,serverKey);}
     public int exchangeCancel(org.bukkit.entity.Player p,JsonObject permit,UUID request,long id)throws Exception{return exchangeInventory.cancel(p,permit,request,id);}
     public int exchangeDeliver(org.bukkit.entity.Player p)throws Exception{var delivered=exchangeInventory.deliver(p);recoverPaidFlight(p);return delivered;}
+    public void checkpointRihlaCash(org.bukkit.entity.Player player, JsonObject permit) throws Exception {
+        exchangeInventory.checkpointDunemarkCash(player,permit);
+    }
+
     public JsonObject requestRihla(UUID player, JsonObject input) throws Exception {
         if(input.has("uuid"))throw new IllegalArgumentException("Rihla identity is server-owned");
         var query=input.deepCopy();
