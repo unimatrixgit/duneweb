@@ -5,6 +5,8 @@ api-version: '1.21.8'
 depend: [JarvisTranslator]
 softdepend: [MCGUI, DecentHolograms, DuneLobby, DuneCore, DuneEss, DuneNPC, Vault, floodgate, ViaVersion]
 commands:
+  decisions:
+    description: List the POL decisions available to your current offices
   rosterkey:
     description: Accept a team war roster invitation
     usage: /rosterkey <code>
