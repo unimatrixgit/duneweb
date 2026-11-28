@@ -1,5 +1,6 @@
 package com.dunerealms.menus;
 
+import com.dunerealms.identity.PublicNameplates;
 import com.dunerealms.jarvis.DunemarkDenomination;
 import com.dunerealms.jarvis.JarvisTranslator;
 import com.google.gson.JsonArray;
@@ -328,6 +329,27 @@ final class JarvisBackend implements Backend, Listener {
         }catch(ReflectiveOperationException|RuntimeException unavailable){
             return Result.no("The Imperial Codex is temporarily unavailable. Use /dm.");
         }
+    }
+
+    void refreshNameplate(Player player, PublicNameplates nameplates) {
+        UUID owner = player.getUniqueId();
+        UUID world = player.getWorld().getUID();
+        remote(player, () -> accepted(jarvis.requestHouse(owner, null, 0, null))).whenComplete((briefing, error) -> {
+            if (!nameplates.isRendering() || !player.isOnline() || !world.equals(player.getWorld().getUID())) return;
+            String faction = null;
+            String houseName = null;
+            if (error == null && briefing.has("choices") && briefing.get("choices").isJsonArray()) {
+                String selection = text(briefing, "selection");
+                for (var choice : briefing.getAsJsonArray("choices")) {
+                    var row = choice.getAsJsonObject();
+                    if (selection.isBlank() || !selection.equals(text(row, "id"))) continue;
+                    faction = selection;
+                    houseName = text(row, "name");
+                    break;
+                }
+            }
+            nameplates.update(player, briefing, faction, houseName);
+        });
     }
 
     @Override public CompletableFuture<String> mentat(Player player) {

@@ -9,7 +9,7 @@ dependencies {
  testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 java { toolchain.languageVersion.set(JavaLanguageVersion.of(21)) }
-sourceSets.main { java.srcDir("../gui-common/src/main/java/com/dunerealms/npc") }
+sourceSets.main { java.srcDir("../gui-common/src/main/java/com/dunerealms") }
 tasks.withType<JavaCompile> { options.encoding = "UTF-8" }
 tasks.test { useJUnitPlatform() }
 tasks.jar { archiveFileName.set("DunerealmsGUI.jar") }

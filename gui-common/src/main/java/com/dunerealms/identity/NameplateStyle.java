@@ -1,4 +1,4 @@
-package com.dunerealms.gui;
+package com.dunerealms.identity;
 import java.util.*;
 final class NameplateStyle {
  record Identity(boolean staff,boolean vip,List<String> positions,List<String> clans,List<String> companies,List<String> pols){}

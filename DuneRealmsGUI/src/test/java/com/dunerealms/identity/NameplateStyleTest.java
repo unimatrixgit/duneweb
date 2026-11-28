@@ -1,4 +1,4 @@
-package com.dunerealms.gui;
+package com.dunerealms.identity;
 import org.junit.jupiter.api.Test;import java.util.*;import static org.junit.jupiter.api.Assertions.*;
 class NameplateStyleTest {
  @Test void identityFollowsTheApprovedOrderAndOmitsMissingFields(){

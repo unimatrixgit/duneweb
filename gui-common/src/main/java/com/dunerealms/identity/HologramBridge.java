@@ -1,4 +1,4 @@
-package com.dunerealms.gui;
+package com.dunerealms.identity;
 import java.lang.reflect.*;
 import java.util.*;
 import org.bukkit.*;

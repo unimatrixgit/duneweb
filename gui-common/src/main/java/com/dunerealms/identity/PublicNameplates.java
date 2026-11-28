@@ -1,4 +1,4 @@
-package com.dunerealms.gui;
+package com.dunerealms.identity;
 import com.google.gson.*;
 import java.util.*;
 import org.bukkit.*;
@@ -11,7 +11,7 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.*;
 
 /** Public identity from central keys; existing holograms render it without assigning gameplay permissions. */
-final class PublicNameplates implements Listener,AutoCloseable {
+public final class PublicNameplates implements Listener,AutoCloseable {
  private record Identity(String faction,String race,NameplateStyle.Identity labels){}
  private static final class Label {
   final String name;final Object hologram;Location at;List<String> lines;final Map<UUID,Boolean> hidden=new HashMap<>();
@@ -22,12 +22,13 @@ final class PublicNameplates implements Listener,AutoCloseable {
  private record TeamState(Team.OptionStatus before,String createdEntry){}
  // Bukkit can return a new Team wrapper for the same native team on each read.
  private final Map<Scoreboard,Map<String,TeamState>> visibility=new IdentityHashMap<>();
- PublicNameplates(JavaPlugin plugin){this.plugin=plugin;var dependency=Bukkit.getPluginManager().getPlugin("DecentHolograms");if(dependency==null||!dependency.isEnabled()){plugin.getLogger().warning("Public nameplates need the installed DecentHolograms renderer.");return;}
+ public PublicNameplates(JavaPlugin plugin){this.plugin=plugin;var dependency=Bukkit.getPluginManager().getPlugin("DecentHolograms");if(dependency==null||!dependency.isEnabled()){plugin.getLogger().warning("Public nameplates need the installed DecentHolograms renderer.");return;}
   try{renderer=new HologramBridge(dependency);Bukkit.getPluginManager().registerEvents(this,plugin);ticker=Bukkit.getScheduler().runTaskTimer(plugin,this::tick,1,4);plugin.getLogger().info("JARVIS public nameplates connected to DecentHolograms; native team membership and PvP rules retained.");}catch(ReflectiveOperationException failure){plugin.getLogger().warning("Public nameplate renderer is unavailable: "+failure.getClass().getSimpleName());}
  }
+ public boolean isRendering(){return renderer!=null;}
  private static List<String> names(JsonObject row,String key){if(row==null||!row.has(key)||!row.get(key).isJsonArray())return List.of();var result=new ArrayList<String>();for(var entry:row.getAsJsonArray(key)){if(result.size()>=5)break;if(entry.isJsonPrimitive()&&entry.getAsJsonPrimitive().isString())result.add(entry.getAsString());else if(entry.isJsonObject()){var value=entry.getAsJsonObject();String field=key.equals("clans")&&value.has("tag")&&!value.get("tag").getAsString().isBlank()?"tag":"name";if(value.has(field)&&value.get(field).isJsonPrimitive())result.add(value.get(field).getAsString());}}return List.copyOf(result);}
  private static boolean yes(JsonObject row,String key){return row!=null&&row.has(key)&&row.get(key).isJsonPrimitive()&&row.get(key).getAsJsonPrimitive().isBoolean()&&row.get(key).getAsBoolean();}
- void update(Player p,JsonObject data,String faction,String race){
+ public void update(Player p,JsonObject data,String faction,String race){
   if(!Bukkit.isPrimaryThread())throw new IllegalStateException("Identity update requires the game thread");JsonObject identity=null;if(data!=null&&data.has("briefing")&&data.get("briefing").isJsonObject()){var briefing=data.getAsJsonObject("briefing");if(briefing.has("identity")&&briefing.get("identity").isJsonObject())identity=briefing.getAsJsonObject("identity");}
   identities.put(p.getUniqueId(),new Identity(faction,race,identity==null?null:new NameplateStyle.Identity(yes(identity,"staff"),yes(identity,"vip"),names(identity,"positions"),names(identity,"clans"),names(identity,"companies"),names(identity,"pols"))));
  }

@@ -1,6 +1,7 @@
 package com.dunerealms.gui;
 
 import com.dunerealms.npc.PolQuestNpc;
+import com.dunerealms.identity.PublicNameplates;
 
 
 

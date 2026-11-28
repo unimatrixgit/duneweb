@@ -1,5 +1,6 @@
 package com.dunerealms.menus;
 
+import com.dunerealms.identity.PublicNameplates;
 import com.dunerealms.npc.PolQuestNpc;
 import java.io.File;
 import java.util.HashMap;
@@ -23,6 +24,7 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
     private Backend backend;
     private NativeMenuRoutes nativeRoutes;
     private PolQuestNpc questNpcs;
+    private PublicNameplates nameplates;
     private final Map<Player, String> loadedPacks = new HashMap<>();
     private final Map<UUID, Menu> openMenus = new HashMap<>();
 
@@ -67,12 +69,21 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
                 } else {
                     questNpcs = new PolQuestNpc(this);
                 }
+                if (backend instanceof JarvisBackend jarvis) {
+                    nameplates = new PublicNameplates(this);
+                    getServer().getScheduler().runTaskTimer(this, () -> {
+                        if (nameplates.isRendering()) {
+                            getServer().getOnlinePlayers().forEach(player -> jarvis.refreshNameplate(player, nameplates));
+                        }
+                    }, 40, 600);
+                }
             }
         });
     }
 
     @Override public void onDisable() {
         if (nativeRoutes != null) nativeRoutes.close();
+        if (nameplates != null) nameplates.close();
     }
 
     Backend backend() { return backend; }
