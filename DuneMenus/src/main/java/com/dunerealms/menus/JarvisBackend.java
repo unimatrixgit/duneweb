@@ -818,20 +818,30 @@ final class JarvisBackend implements Backend, Listener {
         return selected;
     }
 
-    @Override public CompletableFuture<Org> org(Player player, String kind) {
+    @Override public CompletableFuture<List<Org>> organisations(Player player, String kind) {
         UUID owner = player.getUniqueId();
         return remote(player, () -> {
-            var row = singleOrganisation(owner,kind);
-            return new Org(display(row,"name"),yes(row,"canManage")?"Leader / manager":"Member",
-                array(row,"members").size(),null,text(row,"id"),text(row,"authorityVersion"),warKey(row));
+            var rows = new ArrayList<Org>();
+            for (var entry : organisationRows(owner,kind)) rows.add(displayOrganisation(entry.getAsJsonObject()));
+            return List.copyOf(rows);
         });
     }
 
-    @Override public CompletableFuture<List<Member>> members(Player player, String kind) {
+    @Override public CompletableFuture<Org> org(Player player, String kind, String id) {
+        UUID owner = player.getUniqueId();
+        return remote(player, () -> displayOrganisation(organisation(owner,kind,id)));
+    }
+
+    private static Org displayOrganisation(JsonObject row) {
+        return new Org(display(row,"name"),yes(row,"canManage")?"Leader / manager":"Member",
+            array(row,"members").size(),null,text(row,"id"),text(row,"authorityVersion"),warKey(row));
+    }
+
+    @Override public CompletableFuture<List<Member>> members(Player player, String kind, String organisationId) {
         UUID owner = player.getUniqueId();
         return remote(player, () -> {
             var result = new ArrayList<Member>();
-            for (var entry : array(singleOrganisation(owner,kind),"members")) {
+            for (var entry : array(organisation(owner,kind,organisationId),"members")) {
                 var member = entry.getAsJsonObject();
                 String linked = text(member,"uuid");
                 if (linked.isBlank()) linked = text(member,"minecraftUuid");
@@ -845,10 +855,10 @@ final class JarvisBackend implements Backend, Listener {
     }
 
     @Override public CompletableFuture<Result> orgAction(Player player, String kind, String action, Org shown) {
-        if (!Set.of("home","claims","wars","war-transport","motd").contains(action))
+        if (shown == null || !Set.of("home","claims","wars","war-transport","motd").contains(action))
             return CompletableFuture.failedFuture(new Unavailable());
         UUID owner = player.getUniqueId();
-        return once(player, () -> remote(player, () -> singleOrganisation(owner,kind)).thenCompose(row -> {
+        return once(player, () -> remote(player, () -> organisation(owner,kind,shown.id())).thenCompose(row -> {
             if (!matchesOrganisation(shown, row) ||
                 (action.equals("war-transport") && !shown.warKey().equals(warKey(row)))) {
                 return CompletableFuture.completedFuture(Result.no("Organisation details changed. Reopen this menu."));
@@ -891,15 +901,25 @@ final class JarvisBackend implements Backend, Listener {
         return wars.size() == 1 ? text(wars.get(0).getAsJsonObject(),"keyId") : "";
     }
 
-    private JsonObject singleOrganisation(UUID owner, String kind) throws Exception {
+    private JsonObject organisation(UUID owner, String kind, String id) throws Exception {
+        return selectOrganisation(organisationRows(owner,kind),id);
+    }
+
+    static JsonObject selectOrganisation(JsonArray rows, String id) throws IOException {
+        for (var entry : rows) {
+            var row = entry.getAsJsonObject();
+            if (!id.isBlank() && text(row,"id").equals(id)) return row;
+        }
+        throw new IOException("Your organisation membership changed.");
+    }
+
+    private JsonArray organisationRows(UUID owner, String kind) throws Exception {
         String key = switch(kind) {
             case "clan" -> "clans";
             case "company" -> "companies";
             default -> throw new Unavailable();
         };
-        var rows = array(accepted(jarvis.requestOrganisations(owner)),key);
-        if (rows.size() != 1) throw new IOException("This menu requires exactly one current "+kind+".");
-        return rows.get(0).getAsJsonObject();
+        return array(accepted(jarvis.requestOrganisations(owner)),key);
     }
 
     @Override public CompletableFuture<Refit> refitQuote(Player player) {

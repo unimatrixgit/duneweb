@@ -63,8 +63,9 @@ public interface Backend {
     default CompletableFuture<Result> sell(Player p, ItemStack expected, int slot, long priceMinor) { return na(); }
     default CompletableFuture<Result> collectPurchases(Player p) { return na(); }
     // ---- organisations (kind is "clan" | "company") ----
-    default CompletableFuture<Org> org(Player p, String kind) { return na(); }
-    default CompletableFuture<List<Member>> members(Player p, String kind) { return na(); }
+    default CompletableFuture<List<Org>> organisations(Player p, String kind) { return na(); }
+    default CompletableFuture<Org> org(Player p, String kind, String id) { return na(); }
+    default CompletableFuture<List<Member>> members(Player p, String kind, String id) { return na(); }
     /** action ids used by the menus: home, claims, vault, allies, wars, invite, transactions, roles, war-transport */
     default CompletableFuture<Result> orgAction(Player p, String kind, String action, Org shown) { return na(); }
     // ---- missions ----

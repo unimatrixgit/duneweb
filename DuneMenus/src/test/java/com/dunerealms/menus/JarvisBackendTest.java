@@ -77,4 +77,15 @@ class JarvisBackendTest {
         decision.addProperty("kind", "website");
         assertNull(JarvisBackend.decisionAccount(decision));
     }
-}
+    @Test void selectedOrganisationResolvesExactMembershipAndNeverFallsBackToAnother() throws Exception {
+        var rows = new com.google.gson.JsonArray();
+        var other = new JsonObject();
+        other.addProperty("id", "clan:88");
+        var chosen = new JsonObject();
+        chosen.addProperty("id", "clan:11");
+        rows.add(other);
+        rows.add(chosen);
+        assertSame(chosen, JarvisBackend.selectOrganisation(rows, "clan:11"));
+        rows.remove(chosen);
+        assertThrows(java.io.IOException.class, () -> JarvisBackend.selectOrganisation(rows, "clan:11"));
+    }}

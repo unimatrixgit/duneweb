@@ -94,8 +94,8 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
         return switch (id.toLowerCase()) {
             case "travel" -> new TravelMenu(this, p, parent);
             case "exchange" -> new ExchangeMenu(this, p, parent);
-            case "clan" -> new ClanMenu(this, p, parent);
-            case "company" -> new CompanyMenu(this, p, parent);
+            case "clan" -> new OrganisationChoiceMenu(this, p, parent, "clan");
+            case "company" -> new OrganisationChoiceMenu(this, p, parent, "company");
             case "missions" -> new MissionsMenu(this, p, parent);
             case "spice" -> new SpiceMenu(this, p, parent);
             case "war" -> new WarMenu(this, p, parent);
