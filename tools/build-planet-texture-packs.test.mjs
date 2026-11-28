@@ -226,3 +226,27 @@ test('every official Dunemark piece has a complete central-pack model and textur
   assert.equal(png.readUInt32BE(20),64);
  }
 });
+
+test('item-card atlas cells and the runtime glyph index agree',()=>{
+ const assets=new URL('../network/resource-pack/shared/assets/dunerealms/',import.meta.url);
+ const providers=JSON.parse(fs.readFileSync(new URL('font/card_art.json',assets))).providers;
+ const index=JSON.parse(fs.readFileSync(new URL('../JarvisConnector/src/main/resources/item-card-glyphs.json',import.meta.url)));
+ assert.equal(index.generic,0xe000);
+ const codepoints=new Set();
+ for(const {file,chars,height} of providers){
+  assert.equal(height,24);
+  const png=fs.readFileSync(new URL('textures/'+file.split(':')[1],assets));
+  assert.equal(png.readUInt32BE(16),480*chars[0].length);
+  assert.equal(png.readUInt32BE(20),72*chars.length);
+  for(const glyph of chars.join(''))if(glyph!=='\0'){
+   const point=glyph.codePointAt(0);
+   assert(!codepoints.has(point));
+   codepoints.add(point);
+  }
+ }
+ assert.deepEqual(new Set(Object.values(index)),codepoints);
+ assert(index['dunerealms:spy_module']>=0xe100);
+ assert(index['minecraft:diamond_shovel/mythic']>=0xe100);
+ const approved=fs.readFileSync(new URL('../docs/design/item-card/banner-art-source.png',import.meta.url));
+ assert.deepEqual(fs.readFileSync(new URL('../website/web/assets/item-card-banner.png',import.meta.url)),approved);
+});

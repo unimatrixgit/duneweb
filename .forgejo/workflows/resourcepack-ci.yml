@@ -102,7 +102,7 @@ jobs:
               target.parent.mkdir(parents=True, exist_ok=True)
               target.write_bytes(data)
           PYTHON
-          node tools/build-central-resource-pack.mjs central-pack-base central-pack-output 6 network/resource-pack/shared
+          node tools/build-central-resource-pack.mjs central-pack-base central-pack-output 7 network/resource-pack/shared
           printf '%s\n' "$GITHUB_SHA" > central-pack-output/SOURCE_COMMIT
           (cd central-pack-output && sha256sum -- *.zip central-pack-manifest.json SOURCE_COMMIT > SHA256SUMS)
       - uses: actions/upload-artifact@v3
