@@ -23,14 +23,16 @@ import org.bukkit.plugin.java.JavaPlugin;
 final class PlanetTexturePacks implements Listener {
  static final UUID PACK_ID=PlanetMaterialPolicy.PACK_ID;
  private final JavaPlugin plugin;
+ private final ProxyPackBridge proxy;
  private final Map<String,Pack> packs=new HashMap<>();
  private final Map<String,String> worlds=new HashMap<>();
  private final Map<UUID,String> offered=new HashMap<>();
  private final boolean enabled;
  record Pack(String url,String hash,String name){}
 
- PlanetTexturePacks(JavaPlugin plugin){
+ PlanetTexturePacks(JavaPlugin plugin,ProxyPackBridge proxy){
   this.plugin=plugin;
+  this.proxy=proxy;
   File file=new File(plugin.getDataFolder(),"planet-textures.yml");
   if(!file.exists())plugin.saveResource("planet-textures.yml",false);
   var config=YamlConfiguration.loadConfiguration(file);
@@ -64,21 +66,48 @@ final class PlanetTexturePacks implements Listener {
    }
   }catch(IllegalArgumentException invalid){valid=false;plugin.getLogger().warning("Planet material packs disabled: invalid planet-textures.yml");}
   enabled=valid&&config.getBoolean("enabled",false);
+  proxy.onOverlayDirective(this::applyProxyDirective);
   Bukkit.getPluginManager().registerEvents(this,plugin);
   Bukkit.getScheduler().runTaskLater(plugin,()->Bukkit.getOnlinePlayers().forEach(this::offer),40L);
  }
 
  private void offer(Player player){
   if(!player.isOnline()||BedrockForms.isBedrock(player))return;
-  String profile=enabled?PlanetMaterialPolicy.profile(player.getWorld().getName(),worlds):null;
+  String profile=profile(player);
+  if(proxy.deduplicatesOverlays()){
+   proxy.send(player,"overlay-request\t"+pin(profile));
+   return;
+  }
   String desired=profile==null?"none":profile;
   if(desired.equals(offered.get(player.getUniqueId())))return;
+  apply(player,profile);
+  offered.put(player.getUniqueId(),desired);
+ }
+
+ private String profile(Player player){
+  return enabled?PlanetMaterialPolicy.profile(player.getWorld().getName(),worlds):null;
+ }
+
+ private String pin(String profile){
+  if(profile==null)return "-";
+  Pack pack=packs.get(profile);
+  return profile+"\t"+pack.url()+"\t"+pack.hash();
+ }
+
+ private void applyProxyDirective(Player player,String requested){
+  if(!player.isOnline()||BedrockForms.isBedrock(player))return;
+  String profile=profile(player);
+  if(!pin(profile).equals(requested))return;
+  apply(player,profile);
+  proxy.send(player,"overlay-applied\t"+requested);
+ }
+
+ private void apply(Player player,String profile){
   player.removeResourcePack(PACK_ID);
   if(profile!=null){
    Pack pack=packs.get(profile);
    player.addResourcePack(PACK_ID,pack.url(),HexFormat.of().parseHex(pack.hash()),"DuneRealms · "+pack.name()+" materials",false);
   }
-  offered.put(player.getUniqueId(),desired);
  }
  @EventHandler public void join(PlayerJoinEvent event){
   Player player=event.getPlayer();
