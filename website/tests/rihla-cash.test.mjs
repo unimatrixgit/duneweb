@@ -77,6 +77,10 @@ test('funded notes issue once and only exact committed native surrender creates 
   recordReceipt(deposit,nativeReceipt(surrender));
   const issued=await settle(deposit);
   assert.match(issued.voucher,/^RIA-[A-F0-9]{32}$/);
+  const recent={action:'cash_recent_deposit',uuid};
+  assert.deepEqual(await cash(actor,recent),{ok:true,voucher:issued.voucher});
+  assert.deepEqual(await cash(other,recent),{ok:true,voucher:null});
+  assert.deepEqual(await cash(actor,{...recent,uuid:'10000000-0000-0000-0000-000000000009'}),{ok:true,voucher:null});
   assert.equal((await settle(deposit)).voucher,issued.voucher);
   const otherUuid='10000000-0000-0000-0000-000000000007';
   const lookup={action:'cash_lookup',uuid:otherUuid,voucher:issued.voucher};
@@ -85,6 +89,7 @@ test('funded notes issue once and only exact committed native surrender creates 
   const redeemed=await Promise.all([cash(other,redeem),cash(other,redeem)]);
   assert.deepEqual(redeemed.map(result=>result.state),['redeemed','redeemed']);
   await assert.rejects(cash(other,lookup),/unavailable/);
+  assert.deepEqual(await cash(actor,recent),{ok:true,voucher:null});
   await assert.rejects(cash(actor,{...redeem,uuid}),/unavailable/);
   assert.equal((await fixture.account(other)).balance_minor,501);
   const ids=Array.from({length:3},(_,index)=>'10000000-0000-0000-0000-00000000001'+index);

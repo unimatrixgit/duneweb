@@ -204,6 +204,13 @@ export function createRihlaCashLedger(bank,{readReceipt,postbank,clock=Date.now}
 
  return async (actor,input)=>{
   if(!validUuid(input.uuid))fail('Invalid native cash identity.');
+  if(input.action==='cash_recent_deposit'){
+   const deposit=await bank.first(`SELECT o.voucher FROM ria_cash_operations o
+    LEFT JOIN ria_cash_redemptions r ON r.voucher=o.voucher
+    WHERE o.owner_id=? AND o.player_uuid=? AND o.direction='deposit' AND o.state='committed' AND r.id IS NULL
+    ORDER BY o.created_at DESC,o.id DESC LIMIT 1`,[actor.id,input.uuid]);
+   return {ok:true,voucher:deposit?.voucher??null};
+  }
   if(input.action==='cash_lookup')return voucher(actor,input);
   if(!NATIVE_SERVERS.includes(input.server))fail('Invalid native cash server.');
   if(input.action==='cash_pending')return pending(actor,input);

@@ -67,7 +67,7 @@ export function createGameRihlaAPI(central,bank,settings={},deps={}){
    create:['action','uuid','amount','recipientUuid','quoteReference','requestId'],
    cancel:['action','uuid','number'],collect:['action','uuid','number'],collectAll:['action','uuid'],
    cash_prepare:['action','uuid','server','requestId','direction','pieces'],cash_pending:['action','uuid','server'],
-   cash_settle:['action','uuid','server','requestId'],cash_prepare_abort:['action','uuid','server','requestId'],cash_lookup:['action','uuid','voucher'],
+   cash_settle:['action','uuid','server','requestId'],cash_prepare_abort:['action','uuid','server','requestId'],cash_lookup:['action','uuid','voucher'],cash_recent_deposit:['action','uuid'],
    cash_redeem_bank:['action','uuid','server','requestId','voucher'],
    cash_redeem_cash:['action','uuid','server','requestId','voucher','direction','pieces']
   };

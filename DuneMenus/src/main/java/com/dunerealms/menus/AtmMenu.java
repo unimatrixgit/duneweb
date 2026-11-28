@@ -22,6 +22,7 @@ final class AtmMenu extends Menu {
         DunemarkDenomination.COIN_1DM, DunemarkDenomination.COIN_2DM);
     private Tab tab;
     private final List<DunemarkDenomination> selected = new ArrayList<>();
+    private boolean recoveredDeposit;
     private String issued;     // RIA ID created by the last deposit
     private String entered;    // RIA ID typed on the Redeem tab
 
@@ -91,15 +92,24 @@ final class AtmMenu extends Menu {
         // framed ID box
         for (int s : new int[]{28, 30}) put(s, Ui.pane(Material.YELLOW_STAINED_GLASS_PANE));
         if (dep) {
-            put(29, issued == null ? Ui.item(Material.NAME_TAG, "<gold><b>Your new RIA ID", "<dark_gray>Appears here after you deposit")
-                : Ui.glow(Ui.item(Material.NAME_TAG, "<gold><b>Your new RIA ID", "<white>" + issued, "<gray>Give it to anyone to collect the money",
-                        "<yellow>Click to show in chat")),
-                c -> { if (issued != null) player.sendMessage(Ui.text("<gold>RIA ID: <click:copy_to_clipboard:'" + issued + "'><white><u>" + issued + "</u></click>")); });
+            drawIssuedVoucher();
+            if (!recoveredDeposit) load(backend().atmRecentDeposit(player), voucher -> {
+                recoveredDeposit = true;
+                issued = voucher.isEmpty() ? null : voucher;
+                drawIssuedVoucher();
+            });
         } else {
             put(29, Ui.item(Material.NAME_TAG, "<gold><b>Rihla reference", "<gray>Loading…"));
             load(backend().bankAccount(player), a -> put(29, Ui.item(Material.NAME_TAG, "<gold><b>Rihla reference",
                     "<white>" + a.accountNo(), "<gray>Postbank available: <white>" + (a.postbankAvailableMinor()==null?"Unavailable":Ui.dm(a.postbankAvailableMinor())))));
         }
+    }
+
+    private void drawIssuedVoucher() {
+        put(29, issued == null ? Ui.item(Material.NAME_TAG, "<gold><b>Your new RIA ID", "<dark_gray>Appears here after you deposit")
+            : Ui.glow(Ui.item(Material.NAME_TAG, "<gold><b>Your new RIA ID", "<white>" + issued, "<gray>Give it to anyone to collect the money",
+                    "<yellow>Click to show in chat")),
+            c -> { if (issued != null) player.sendMessage(Ui.text("<gold>RIA ID: <click:copy_to_clipboard:'" + issued + "'><white><u>" + issued + "</u></click>")); });
     }
 
     private void drawRedeem() {

@@ -108,6 +108,11 @@ final class JarvisBackend implements Backend, Listener {
         return cashAction(player,request).thenApply(JarvisBackend::cashResult);
     }
 
+    @Override public CompletableFuture<String> atmRecentDeposit(Player player) {
+        UUID actor=player.getUniqueId();
+        return remote(player,()->number(accepted(jarvis.requestRihla(actor,action("cash_recent_deposit"))),"voucher"));
+    }
+
     @Override public CompletableFuture<Voucher> atmLookup(Player player,String code) {
         UUID actor=player.getUniqueId();
         return remote(player,()->{

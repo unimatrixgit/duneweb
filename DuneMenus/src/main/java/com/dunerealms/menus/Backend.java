@@ -91,6 +91,7 @@ public interface Backend {
     default CompletableFuture<Issued> atmCreateRia(Player p, List<DunemarkDenomination> pieces) { return na(); }
     /** ATM, tab 2. Look an RIA ID up so the menu can show the amount before payout. Return null/exceptional if unknown. */
     record Voucher(String riaId, long amountMinor, String fromName) {}
+    default CompletableFuture<String> atmRecentDeposit(Player p) { return na(); }
     default CompletableFuture<Voucher> atmLookup(Player p, String riaId) { return na(); }
     /** ATM, tab 2. Pay the RIA ID out: toBank=false gives cash, toBank=true credits the player's bank account. One click, no confirmation. */
     default CompletableFuture<Result> atmRedeem(Player p, Voucher voucher, boolean toBank) { return na(); }

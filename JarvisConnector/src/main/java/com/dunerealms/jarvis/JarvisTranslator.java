@@ -90,7 +90,7 @@ public final class JarvisTranslator extends JavaPlugin implements Listener {
         var query=input.deepCopy();
         query.addProperty("uuid",player.toString());
         String action=query.get("action").getAsString();
-        if(action.startsWith("cash_")&&!action.equals("cash_lookup"))query.addProperty("server",serverKey);
+        if(action.startsWith("cash_")&&!Set.of("cash_lookup","cash_recent_deposit").contains(action))query.addProperty("server",serverKey);
         return api.rihla(query);
     }
 
