@@ -172,3 +172,25 @@ test('the supplied DuneMenus logo glyph points to compact shared artwork',()=>{
  assert(image.readUInt32BE(20)<=36);
  assert(image.length<16*1024);
 });
+
+test('identical imperial atlas artwork shares a texture while retaining both sprite registrations',()=>{
+ const atlasPaths=['assets/minecraft/atlases/blocks.json','assets/minecraft/atlases/items.json'];
+ const legacy='dunerealms:gui/imperial_menu_atlas_v2', canonical='dunerealms:gui/imperial-menu-atlas-v2';
+ const oldFile='assets/dunerealms/textures/gui/imperial_menu_atlas_v2.png';
+ const newFile='assets/dunerealms/textures/gui/imperial-menu-atlas-v2.png';
+ const source=Buffer.from(JSON.stringify({sources:[{type:'single',resource:legacy}]}));
+ const fixture=new Map([['pack.mcmeta',Buffer.from('{"pack":{"pack_format":64}}')],
+  [oldFile,Buffer.from('identical')],[newFile,Buffer.from('identical')],...atlasPaths.map(name=>[name,source])]);
+ const entries=centralPackEntries(fixture,()=>new Map());
+ assert(!entries.has(oldFile));
+ assert(entries.has(newFile));
+ for(const name of atlasPaths){
+  assert.deepEqual(JSON.parse(entries.get(name)).sources[0],{type:'single',resource:canonical,sprite:legacy});
+ }
+ const different=new Map(fixture);
+ different.set(oldFile,Buffer.from('different'));
+ assert(centralPackEntries(different,()=>new Map()).has(oldFile));
+ const direct=new Map(fixture);
+ direct.set('assets/dunerealms/font/direct.json',Buffer.from(JSON.stringify({providers:[{file:legacy+'.png'}]})));
+ assert(centralPackEntries(direct,()=>new Map()).has(oldFile));
+});

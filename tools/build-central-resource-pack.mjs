@@ -61,11 +61,36 @@ export function mergePackAssets(base,sources){
  return merged;
 }
 
+function deduplicateImperialAtlas(entries){
+ const legacy='dunerealms:gui/imperial_menu_atlas_v2';
+ const canonical='dunerealms:gui/imperial-menu-atlas-v2';
+ const legacyFile='assets/dunerealms/textures/gui/imperial_menu_atlas_v2.png';
+ const canonicalFile='assets/dunerealms/textures/gui/imperial-menu-atlas-v2.png';
+ const oldBytes=entries.get(legacyFile),newBytes=entries.get(canonicalFile);
+ if(!oldBytes||!newBytes||!oldBytes.equals(newBytes)||entries.has(legacyFile+'.mcmeta')||entries.has(canonicalFile+'.mcmeta'))return;
+ for(const [name,data] of entries){
+  if(name.endsWith('.json')&&data.includes(Buffer.from(legacy+'.png')))return;
+ }
+ const aliases=new Map();
+ for(const path of [blocksAtlas,'assets/minecraft/atlases/items.json']){
+  if(!entries.has(path))return;
+  const atlas=JSON.parse(entries.get(path));
+  const index=atlas.sources?.findIndex(source=>
+   (source.type==='single'||source.type==='minecraft:single')&&source.resource===legacy&&(source.sprite??source.resource)===legacy);
+  if(index==null||index<0)return;
+  atlas.sources[index]={...atlas.sources[index],resource:canonical,sprite:legacy};
+  aliases.set(path,json(atlas));
+ }
+ for(const [name,bytes] of aliases)entries.set(name,bytes);
+ entries.delete(legacyFile);
+}
+
 export function centralPackEntries(base,planetEntries=textureEntries,assetSources=[]){
  const merged=mergePackAssets(base,assetSources);
  if(!merged.has('pack.mcmeta'))throw Error('The base must be an extracted network resource pack');
  const packInfo=JSON.parse(merged.get('pack.mcmeta'));
  if(!packInfo.pack)throw Error('The network pack metadata is invalid');
+ deduplicateImperialAtlas(merged);
  const atlas=merged.has(blocksAtlas)?JSON.parse(merged.get(blocksAtlas)):{sources:[]};
  if(!Array.isArray(atlas.sources))throw Error('The network blocks atlas is invalid');
  const sprites=new Map(atlas.sources.filter(source=>source.type==='single'||source.type==='minecraft:single')
