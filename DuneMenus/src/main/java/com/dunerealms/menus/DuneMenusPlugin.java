@@ -96,7 +96,7 @@ public final class DuneMenusPlugin extends DuneServicesPlugin implements TabExec
     boolean itemCardPackLoaded(Player player) {
         String expected = getConfig().getString("resource-pack.item-card-sha1", "");
         return expected.matches("[a-f0-9]{40}") && expected.equals(loadedPacks.get(player))
-                && !Bedrock.is(player) && modeFor(player) == Menu.Mode.INVENTORY;
+                && !Bedrock.is(player);
     }
 
     boolean hasOpenMenu(Player player) { return openMenus.containsKey(player.getUniqueId()); }
@@ -105,8 +105,7 @@ public final class DuneMenusPlugin extends DuneServicesPlugin implements TabExec
 
     Menu.Mode modeFor(Player p) {
         if (getConfig().getBoolean("bedrock.forms", true) && Bedrock.is(p)) return Menu.Mode.BEDROCK;
-        if (getConfig().getBoolean("fullscreen.enabled", false) && fullscreen() != null) return Menu.Mode.FULLSCREEN;
-        return Menu.Mode.INVENTORY;
+        return Menu.Mode.FULLSCREEN;
     }
 
     /** Coloured title, optionally led by the DuneRealms logo glyph from the resource pack. */

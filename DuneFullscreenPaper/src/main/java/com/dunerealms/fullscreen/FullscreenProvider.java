@@ -21,6 +21,18 @@ public final class FullscreenProvider extends JavaPlugin {
             scenes = new PaperDecisionsScene(this);
             Bukkit.getPluginManager().registerEvents(scenes, this);
             Bukkit.getServicesManager().register(DecisionsViewTransport.class, scenes, this, ServicePriority.Normal);
+            com.dunerealms.menus.FullscreenProvider menus = (viewer, screen, select, close) -> {
+                var cards = new java.util.ArrayList<DecisionsViewTransport.Card>();
+                for (var card : screen.cards()) {
+                    cards.add(new DecisionsViewTransport.Card(card.slot(), card.title(), card.lore(), true, card.material()));
+                }
+                int infoSlot = 54;
+                for (String line : screen.info()) {
+                    cards.add(new DecisionsViewTransport.Card(infoSlot++, line, java.util.List.of(), false));
+                }
+                return scenes.open(viewer, new DecisionsViewTransport.Document(screen.title(), screen.subtitle(), cards), select, close);
+            };
+            Bukkit.getServicesManager().register(com.dunerealms.menus.FullscreenProvider.class, menus, this, ServicePriority.Normal);
         } catch (LinkageError unavailable) {
             getLogger().warning("Fullscreen Decisions runtime is unavailable: " + unavailable.getClass().getSimpleName());
         }
