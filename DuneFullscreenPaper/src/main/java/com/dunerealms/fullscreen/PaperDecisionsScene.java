@@ -40,7 +40,7 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
     private static final Font FULL_CARD_LORE = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
     private static final Font CHECKOUT_TERMS = new Font(Font.SANS_SERIF, Font.BOLD, 15);
     private static final Font COMPACT_CARD_TITLE = new Font(Font.SANS_SERIF, Font.BOLD, 13);
-    private static final Font SPICE_LORE = new Font(Font.SANS_SERIF, Font.PLAIN, 11);
+    private static final Font COMPACT_CARD_LORE = new Font(Font.SANS_SERIF, Font.PLAIN, 11);
     private static final Font GUILD_TERMS = new Font(Font.SANS_SERIF, Font.PLAIN, 11);
     private static final int GUILD_TERMS_WIDTH = 108, GUILD_TERMS_LINES = 16;
     private static final Font ARCHIVE_LORE = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
@@ -442,9 +442,10 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
             draw.setColor(palette.accent);
             draw.setStroke(new BasicStroke(7));
             draw.drawRect(445, 335, 518, 374);
-            draw.setFont(styledHeadingFont(scene.document.style()));
+
             String heading = scene.roleplay != null ? scene.roleplay.heading :
                 scene.document.style() == Style.AUTO ? "YOUR DECISIONS" : styledTitle(scene.document);
+            setHeadingFont(draw, scene.document.style(), heading);
             int headlineWidth = draw.getFontMetrics().stringWidth(heading);
             draw.drawString(heading, (image.getWidth() - headlineWidth) / 2, 372);
             if (scene.roleplay != null) drawRoleplay(draw, scene);
@@ -494,7 +495,7 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
     private static boolean fitsStyled(Document document) {
         var graphics = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();
         try {
-            graphics.setFont(styledHeadingFont(document.style()));
+            setHeadingFont(graphics, document.style(), styledTitle(document));
             if (!wrap(graphics, styledTitle(document), 500, 1).complete) return false;
             if (document.style() == Style.EXCHANGE_CHECKOUT) {
                 if (document.description().isBlank() || !hasCheckoutAction(document, CHECKOUT_BACK) ||
@@ -525,7 +526,7 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
                 }
                 if (usesFullCardLore(document.style())) {
                     if (!fitsFullCardTitle(graphics, document.style(), card)) return false;
-                    graphics.setFont(document.style() == Style.SPICE ? SPICE_LORE : FULL_CARD_LORE);
+                    graphics.setFont(compactCardLore(document.style()) ? COMPACT_CARD_LORE : FULL_CARD_LORE);
                     if (!fullCardLore(graphics, document.style(), card).complete) return false;
                     continue;
                 }
@@ -539,13 +540,22 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
         }
     }
 
-    private static Font styledHeadingFont(Style style) {
-        return new Font(Font.SANS_SERIF, Font.BOLD, style == Style.ITEM_ARCHIVE || style == Style.GUILD ? 28 : 38);
+    private static void setHeadingFont(java.awt.Graphics2D draw, Style style, String title) {
+        int size = switch (style) {
+            case ITEM_ARCHIVE, GUILD, ORGANISATION -> 28;
+            default -> 38;
+        };
+        draw.setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
+        if (style != Style.ORGANISATION) return;
+        while (size > 20 && draw.getFontMetrics().stringWidth(title) > 500) {
+            size--;
+            draw.setFont(draw.getFont().deriveFont((float) size));
+        }
     }
 
     private static boolean usesFullCardLore(Style style) {
         return switch (style) {
-            case JOURNAL, CODEX, ITEM_ARCHIVE, GUILD, SPICE -> true;
+            case JOURNAL, CODEX, ITEM_ARCHIVE, GUILD, SPICE, ORGANISATION -> true;
             default -> false;
         };
     }
@@ -557,7 +567,11 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
     }
 
     private static boolean compactCardTitle(Style style) {
-        return style == Style.CODEX || style == Style.GUILD || style == Style.SPICE;
+        return style == Style.CODEX || style == Style.GUILD || compactCardLore(style);
+    }
+
+    private static boolean compactCardLore(Style style) {
+        return style == Style.SPICE || style == Style.ORGANISATION;
     }
 
     private static Wrapped guildTerms(java.awt.Graphics2D draw, Document document) {
@@ -606,7 +620,7 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
     }
 
     private static Wrapped fullCardLore(java.awt.Graphics2D draw, Style style, Card card) {
-        return wrapLore(draw, card.lore(), 114, style == Style.SPICE ? 6 : FULL_CARD_LORE_LINES);
+        return wrapLore(draw, card.lore(), 114, compactCardLore(style) ? 6 : FULL_CARD_LORE_LINES);
     }
 
     private static Wrapped wrapLore(java.awt.Graphics2D draw, List<String> entries, int width, int limit) {
@@ -676,7 +690,9 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
                 }
             }
             case ORGANISATION -> {
-                if (identity != null) {
+                if (identity == null || (identity.logo().isBlank() && identity.mentat().isBlank() && identity.portrait() < 0)) {
+                    drawResource(draw, "/mcgui/dunerealms-season-logo-v2.png", 650, 449, 108, 96);
+                } else {
                     BufferedImage mark = organisationLogo(identity.logo());
                     if (mark != null) drawImage(draw, mark, 660, 397, 88, 74);
                     if (identity.portrait() >= 0 && identity.portrait() <= 7)
@@ -698,14 +714,15 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
         String art = nativeArt(card.material());
         draw.setColor(palette.accent);
         if (usesFullCardLore(style)) {
+            if (style == Style.ORGANISATION) draw.fillRect(x, y + 3, 4, 122);
             draw.drawLine(x + 7, y + 48, x + 121, y + 48);
             draw.setColor(Color.WHITE);
             boolean compact = compactCardTitle(style);
             draw.setFont(compact ? COMPACT_CARD_TITLE : CARD_TITLE);
             writeWrapped(draw, card.title(), x + 7, y + (compact ? 15 : 21), 114, compact ? 3 : 2);
             draw.setColor(palette.accent);
-            draw.setFont(style == Style.SPICE ? SPICE_LORE : FULL_CARD_LORE);
-            int lineY = y + (style == Style.SPICE ? 55 : 64);
+            draw.setFont(compactCardLore(style) ? COMPACT_CARD_LORE : FULL_CARD_LORE);
+            int lineY = y + (compactCardLore(style) ? 55 : 64);
             for (String line : fullCardLore(draw, style, card).lines()) {
                 draw.drawString(line, x + 7, lineY);
                 lineY += draw.getFontMetrics().getHeight();
@@ -714,9 +731,6 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
                 drawSceneArt(draw, "npc_world_" + card.material().substring("guild_world_".length()), x + 70, y + 76, 51, 42);
             }
             return true;
-        } else if (style == Style.ORGANISATION) {
-            draw.fillRect(x, y + 3, 4, 122);
-            draw.drawLine(x + 7, y + 69, x + 119, y + 69);
         } else if (style == Style.EXCHANGE || style == Style.EXCHANGE_CHECKOUT) {
             draw.fillRect(x, y + 70, 128, 5);
             draw.fillRect(x, y + 120, 128, 5);

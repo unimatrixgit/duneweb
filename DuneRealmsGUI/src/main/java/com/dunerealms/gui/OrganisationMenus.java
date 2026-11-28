@@ -22,7 +22,7 @@ final class OrganisationMenus implements Listener {
 
 
  private static final class Panel implements DuneMenuInventory {
-  final UUID owner;final GuiSession gate;final Map<Integer,Runnable> actions=new HashMap<>();final Map<Integer,BedrockForms.Choice> choices=new TreeMap<>();String title;String nativeSetting;DecisionsViewTransport.Style nativeStyle;boolean artwork;Inventory inventory;MenuDocument.Branding branding;
+  final UUID owner;final GuiSession gate;final Map<Integer,Runnable> actions=new HashMap<>();final Set<Integer> nativeReadOnly=new HashSet<>();final Map<Integer,BedrockForms.Choice> choices=new TreeMap<>();String title;String nativeSetting;DecisionsViewTransport.Style nativeStyle;boolean artwork;Inventory inventory;MenuDocument.Branding branding;
   Panel(Player p){owner=p.getUniqueId();gate=new GuiSession(owner);}
   public Inventory getInventory(){return inventory;}
  }
@@ -101,11 +101,11 @@ final class OrganisationMenus implements Listener {
   put(panel,45,"Back","Imperial Codex",Material.ARROW,()->console(p));close(panel,p);show(p,panel);
  }
  private void start(Player p,JsonObject data){
-  var panel=panel(p,"Your organisations",false);put(panel,19,"Clan","Your clan and Home Block",Material.GREEN_BANNER,()->choose(p,data,"clans"));put(panel,22,"Company","Your companies and Home Blocks",Material.CYAN_BANNER,()->choose(p,data,"companies"));put(panel,25,"POL","Your current political offices",Material.PURPLE_BANNER,()->choose(p,data,"offices"));close(panel,p);show(p,panel);
+  var panel=organisationPanel(p,"Your organisations",false);put(panel,19,"Clan","Your clan and Home Block",Material.GREEN_BANNER,()->choose(p,data,"clans"));put(panel,22,"Company","Your companies and Home Blocks",Material.CYAN_BANNER,()->choose(p,data,"companies"));put(panel,25,"POL","Your current political offices",Material.PURPLE_BANNER,()->choose(p,data,"offices"));close(panel,p);show(p,panel);
  }
  private void choose(Player p,JsonObject data,String kind){
   var rows=data.getAsJsonArray(kind);if(rows.size()==1){organisation(p,data,kind,rows.get(0).getAsJsonObject());return;}
-  var panel=panel(p,kind.equals("clans")?"Your clan":kind.equals("companies")?"Your companies":"Your political offices",!kind.equals("clans"));
+  var panel=organisationPanel(p,kind.equals("clans")?"Your clan":kind.equals("companies")?"Your companies":"Your political offices",!kind.equals("clans"));
   if(rows.isEmpty())put(panel,22,"No current organisation", "Create or join through the existing website flow",Material.WRITABLE_BOOK,()->website(p,kind));
   else for(int i=0;i<Math.min(rows.size(),36);i++){var row=rows.get(i).getAsJsonObject();put(panel,i,name(row),"Open organisation",Material.PAPER,()->organisation(p,data,kind,row));}
   put(panel,45,"Back","Your organisations",Material.ARROW,()->start(p,data));close(panel,p);show(p,panel);
@@ -191,23 +191,25 @@ final class OrganisationMenus implements Listener {
   put(screen,45,"Back","Your organisation",Material.ARROW,back);put(screen,49,"Refresh","Read the latest verified campaign report",Material.COMPASS,()->warStatus(p,back));close(screen,p);show(p,screen);
  }
  void warObjective(Player p,JsonObject target,Runnable capture){
-  var screen=panel(p,"Home Block deed",false);boolean allowed=target.get("canCapture").getAsBoolean();
+  var screen=organisationPanel(p,"Home Block deed",false);boolean allowed=target.get("canCapture").getAsBoolean();
   put(screen,4,target.get("name").getAsString(),"Held by: "+target.get("owner").getAsString()+"\nRegistered campaign province",Material.FILLED_MAP,()->warObjective(p,target,capture));
   put(screen,22,allowed?"Capture deed":"Deed secured",allowed?"Take control of this Home Block for your war side.\nYour current roster, position and claim are verified again.":"Only an opposing declared war roster can contest this deed.",allowed?Material.WRITABLE_BOOK:Material.GRAY_DYE,()->{if(allowed)capture.run();else p.closeInventory();});
   put(screen,49,"War report","Verified Home Block totals and campaign control",Material.IRON_SWORD,()->warStatus(p,p::closeInventory));close(screen,p);show(p,screen);
  }
  private void claims(Player p,JsonObject data,String kind,JsonObject row){
-  var screen=panel(p,"Estate claims · "+name(row),!kind.equals("clans"));int used=row.has("usedChunks")?row.get("usedChunks").getAsInt():1,capacity=row.has("claimCapacity")&&!row.get("claimCapacity").isJsonNull()?row.get("claimCapacity").getAsInt():0;
+  var screen=organisationPanel(p,"Estate claims · "+name(row),!kind.equals("clans"));int used=row.has("usedChunks")?row.get("usedChunks").getAsInt():1,capacity=row.has("claimCapacity")&&!row.get("claimCapacity").isJsonNull()?row.get("claimCapacity").getAsInt():0;
   put(screen,4,"Estate capacity",used+" / "+(capacity>0?capacity:"Unavailable")+" chunks\nUses your existing paid claim entitlement\nNo native player claim permissions are granted",Material.MAP,()->claims(p,data,kind,row));
+  screen.nativeReadOnly.add(4);
   int width=1,height=1;if(row.has("claimedChunks")&&row.getAsJsonArray("claimedChunks").size()>0){int minX=Integer.MAX_VALUE,maxX=Integer.MIN_VALUE,minZ=Integer.MAX_VALUE,maxZ=Integer.MIN_VALUE;for(var v:row.getAsJsonArray("claimedChunks")){var c=v.getAsJsonObject();int x=c.get("x").getAsInt(),z=c.get("z").getAsInt();minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}width=maxX-minX+1;height=maxZ-minZ+1;}
   String[] directions={"north","east","south","west","all"};int[] slots={13,23,31,21,22};int[] additions={width,height,width,height,2*width+2*height+4};
   boolean manage=row.get("canManage").getAsBoolean(),home=row.has("homeBlock")&&!row.get("homeBlock").isJsonNull();
   for(int i=0;i<directions.length;i++){String direction=directions[i];int addition=additions[i],next=used+addition;boolean allowed=manage&&home&&capacity>0&&next<=capacity;
+   if(!allowed)screen.nativeReadOnly.add(slots[i]);
    put(screen,slots[i],"Expand "+direction,allowed?"Add "+addition+" adjacent chunks\nResult: "+next+" / "+capacity+"\nUses unlocked capacity":!manage?"Current organisation management required":!home?"Set your Home Block first":capacity==0?"Claim entitlement unavailable":"Needs "+next+" chunks; unlocked limit "+capacity,allowed?Material.LIME_DYE:Material.GRAY_DYE,()->{if(allowed)perform(p,kind,row,"expand-claim",direction);});
   }
   put(screen,45,"Back","Organisation",Material.ARROW,()->organisation(p,data,kind,row));show(p,screen);
  }
- private void wars(Player p,JsonObject data,String kind,JsonObject row){var panel=panel(p,"War deployments",false);int slot=9;for(var value:row.getAsJsonArray("wars")){var war=value.getAsJsonObject();if(slot>=45)break;put(panel,slot++,war.get("targetName").getAsString(),"Active war · deploy during boarding",Material.CROSSBOW,()->perform(p,kind,row,"war-transport",war.get("keyId").getAsString()));}put(panel,45,"Back","Organisation",Material.ARROW,()->organisation(p,data,kind,row));close(panel,p);show(p,panel);}
+ private void wars(Player p,JsonObject data,String kind,JsonObject row){var panel=organisationPanel(p,"War deployments",false);int slot=9;for(var value:row.getAsJsonArray("wars")){var war=value.getAsJsonObject();if(slot>=45)break;put(panel,slot++,war.get("targetName").getAsString(),"Active war · deploy during boarding",Material.CROSSBOW,()->perform(p,kind,row,"war-transport",war.get("keyId").getAsString()));}put(panel,45,"Back","Organisation",Material.ARROW,()->organisation(p,data,kind,row));close(panel,p);show(p,panel);}
  private void perform(Player p,String kind,JsonObject row,String action,String war){perform(p,kind,row,action,war,true);}
  private void perform(Player p,String kind,JsonObject row,String action,String war,boolean reopen){
   if(!busy.add(p.getUniqueId()))return;var input=new JsonObject();input.addProperty("action",action);input.addProperty("kind",kind.equals("clans")?"clan":kind.equals("companies")?"company":"protected");input.addProperty("id",row.get("id").getAsString());input.add("authorityVersion",row.get("authorityVersion"));input.addProperty("requestId",UUID.randomUUID().toString());
@@ -215,15 +217,41 @@ final class OrganisationMenus implements Listener {
   p.closeInventory();p.sendMessage("Jarvis executing matrix");
   try{bridge.action(p,input).whenComplete((result,error)->{if(!plugin.isEnabled())return;Bukkit.getScheduler().runTask(plugin,()->{busy.remove(p.getUniqueId());if(!p.isOnline())return;if(error!=null){Throwable failure=error;while(failure.getCause()!=null)failure=failure.getCause();p.sendMessage(failure instanceof java.io.IOException?failure.getMessage():"Your organisation action could not be confirmed. Reopen the menu.");return;}if(result.has("message"))p.sendMessage(result.get("message").getAsString());if(reopen&&Set.of("set-home","expand-claim").contains(action))open(p,kind);});});}catch(Exception error){busy.remove(p.getUniqueId());p.sendMessage("The organisation connector is temporarily unavailable.");}
  }
- private void members(Player p,JsonObject data,String kind,JsonObject row){var panel=panel(p,"Members · "+name(row),!kind.equals("clans"));if(row.has("members")){int slot=0;for(var value:row.getAsJsonArray("members")){if(slot>=45)break;var person=value.getAsJsonObject();put(panel,slot++,person.get("name").getAsString(),person.get("role").getAsString(),Material.PLAYER_HEAD,()->members(p,data,kind,row));}}put(panel,45,"Back","Organisation",Material.ARROW,()->organisation(p,data,kind,row));close(panel,p);show(p,panel);}
- private void motd(Player p,JsonObject data,String kind,JsonObject row){String message=row.has("motd")?row.get("motd").getAsString():"";var panel=panel(p,"MOTD · "+name(row),!kind.equals("clans"));put(panel,22,name(row),message.isBlank()?"No message has been published.":message,Material.WRITABLE_BOOK,()->motd(p,data,kind,row));put(panel,45,"Back","Organisation",Material.ARROW,()->organisation(p,data,kind,row));close(panel,p);show(p,panel);}
+ private void members(Player p,JsonObject data,String kind,JsonObject row){var panel=organisationPanel(p,"Members · "+name(row),!kind.equals("clans"));if(row.has("members")){int slot=0;for(var value:row.getAsJsonArray("members")){if(slot>=45)break;var person=value.getAsJsonObject();panel.nativeReadOnly.add(slot);put(panel,slot++,person.get("name").getAsString(),person.get("role").getAsString(),Material.PLAYER_HEAD,()->members(p,data,kind,row));}}put(panel,45,"Back","Organisation",Material.ARROW,()->organisation(p,data,kind,row));close(panel,p);show(p,panel);}
+ private void motd(Player p,JsonObject data,String kind,JsonObject row){String message=row.has("motd")?row.get("motd").getAsString():"";var panel=organisationPanel(p,"MOTD · "+name(row),!kind.equals("clans"));put(panel,22,name(row),message.isBlank()?"No message has been published.":message,Material.WRITABLE_BOOK,()->motd(p,data,kind,row));panel.nativeReadOnly.add(22);put(panel,45,"Back","Organisation",Material.ARROW,()->organisation(p,data,kind,row));close(panel,p);show(p,panel);}
  private void website(Player p,String kind){p.closeInventory();String url=kind.equals("clans")?"https://clans.dunerealms.com/#clan/clan-overview":kind.equals("companies")?"https://clans.dunerealms.com/#company/company-overview":"https://clans.dunerealms.com/#politics/politics-overview";p.sendMessage(Component.text("Open organisation website →",NamedTextColor.GOLD).clickEvent(ClickEvent.openUrl(url)));}
  private static String name(JsonObject row){return row.get("name").getAsString();}
+ private Panel organisationPanel(Player player,String title,boolean company){
+  var screen=panel(player,title,company);
+  screen.nativeSetting="development.fullscreen-organisation-viewers";
+  screen.nativeStyle=DecisionsViewTransport.Style.ORGANISATION;
+  return screen;
+ }
  private Panel panel(Player p,String title,boolean company){var panel=new Panel(p);panel.title=title;panel.inventory=Bukkit.createInventory(panel,54,Component.text(title,company?NamedTextColor.AQUA:NamedTextColor.GOLD));for(int slot=0;slot<54;slot++)if(slot<9||slot>=45||slot%9==0||slot%9==8){var trim=new ItemStack(company?Material.CYAN_STAINED_GLASS_PANE:Material.GREEN_STAINED_GLASS_PANE);var meta=trim.getItemMeta();meta.displayName(Component.empty());trim.setItemMeta(meta);panel.inventory.setItem(slot,trim);}return panel;}
  private Panel panel(Player p,String title,int screen){if(!artwork.test(p)||BedrockForms.isBedrock(p))return panel(p,title,screen==2);var panel=new Panel(p);panel.title=title;panel.artwork=true;panel.inventory=Bukkit.createInventory(panel,54,Component.text(GuiArtwork.background(0xE340+screen),NamedTextColor.WHITE).font(net.kyori.adventure.key.Key.key("dunerealms:house_selector")));return panel;}
  private void put(Panel panel,int slot,String title,String description,Material material,Runnable action){var item=new ItemStack(panel.artwork?Material.PAPER:material);var meta=item.getItemMeta();meta.displayName(Component.text(title,NamedTextColor.GOLD));meta.lore(Arrays.stream(description.split("\n")).map(line->Component.text(line,NamedTextColor.GRAY)).toList());if(panel.artwork)meta.setItemModel(new NamespacedKey("dunerealms","drgui_transparent"));item.setItemMeta(meta);panel.inventory.setItem(slot,item);panel.actions.put(slot,action);if(panel.artwork&&Set.of(19,22,25,37,40,43).contains(slot))for(int alias:new int[]{slot-1,slot+1}){panel.inventory.setItem(alias,item.clone());panel.actions.put(alias,action);}panel.choices.put(slot,new BedrockForms.Choice(title,description,action));}
  private void close(Panel panel,Player p){put(panel,53,"Close","Return to the game",Material.BARRIER,p::closeInventory);}
- private void show(Player p,Panel panel){brandingRequests.remove(p.getUniqueId());if(BedrockForms.isBedrock(p)){BedrockForms.show(plugin,p,panel.title,panel.branding==null||panel.branding.mentat().isEmpty()?"Current organisation keys":"Mentat · "+panel.branding.mentat(),List.copyOf(panel.choices.values()));return;}if(panel.nativeStyle!=null&&NativeMenus.show(plugin,p,panel.nativeSetting,panel.title,"",panel.inventory,panel.actions,panel.gate,panel.nativeStyle,null))return;if(panel.branding!=null&&NativeMenus.show(plugin,p,"development.fullscreen-organisation-viewers",panel.title,"",panel.inventory,panel.actions,panel.gate,DecisionsViewTransport.Style.ORGANISATION,panel.branding))return;if(MCGUIMenus.show(p,panel.title,"Current organisation keys",panel.inventory,panel.actions,panel.gate,panel.branding))return;p.openInventory(panel.inventory);Bukkit.getScheduler().runTaskLater(plugin,panel.gate::expire,2400L);}
+ private void show(Player p,Panel panel){
+  brandingRequests.remove(p.getUniqueId());
+  if(BedrockForms.isBedrock(p)){
+   BedrockForms.show(plugin,p,panel.title,panel.branding==null||panel.branding.mentat().isEmpty()?"Current organisation keys":"Mentat · "+panel.branding.mentat(),List.copyOf(panel.choices.values()));
+   return;
+  }
+  var style=panel.nativeStyle;
+  String setting=panel.nativeSetting;
+  if(style==null&&panel.branding!=null){
+   style=DecisionsViewTransport.Style.ORGANISATION;
+   setting="development.fullscreen-organisation-viewers";
+  }
+  if(style!=null){
+   var actions=new HashMap<>(panel.actions);
+   panel.nativeReadOnly.forEach(actions::remove);
+   if(NativeMenus.show(plugin,p,setting,panel.title,"",panel.inventory,actions,panel.gate,style,panel.branding))return;
+  }
+  if(MCGUIMenus.show(p,panel.title,"Current organisation keys",panel.inventory,panel.actions,panel.gate,panel.branding))return;
+  p.openInventory(panel.inventory);
+  Bukkit.getScheduler().runTaskLater(plugin,panel.gate::expire,2400L);
+ }
  @EventHandler public void click(InventoryClickEvent e){if(!(e.getView().getTopInventory().getHolder() instanceof Panel panel))return;e.setCancelled(true);if(!(e.getWhoClicked() instanceof Player p)||!panel.owner.equals(p.getUniqueId())||e.getClickedInventory()!=panel.inventory||e.getClick()!=ClickType.LEFT)return;var action=panel.actions.get(e.getRawSlot());if(action!=null&&panel.gate.claim(p.getUniqueId()))Bukkit.getScheduler().runTask(plugin,()->{if(p.isOnline()&&p.getOpenInventory().getTopInventory()==panel.inventory)action.run();});}
  @EventHandler public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Panel)e.setCancelled(true);}
  @EventHandler public void closed(InventoryCloseEvent e){if(e.getInventory().getHolder() instanceof Panel panel)panel.gate.expire();}
