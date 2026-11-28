@@ -88,4 +88,17 @@ class JarvisBackendTest {
         assertSame(chosen, JarvisBackend.selectOrganisation(rows, "clan:11"));
         rows.remove(chosen);
         assertThrows(java.io.IOException.class, () -> JarvisBackend.selectOrganisation(rows, "clan:11"));
+    }    @Test void nativeTurnInKeepsExactSupplyAndContactAndDisappearsWhenClaimable() {
+        var row = new JsonObject();
+        row.addProperty("state", "active");
+        var supply = new JsonObject();
+        supply.addProperty("role", "stilgar");
+        supply.addProperty("item", "jerboa_water_vial");
+        supply.addProperty("label", "Water Vials");
+        supply.addProperty("quantity", 6);
+        row.add("supply", supply);
+        assertEquals(new Backend.TurnIn("prepare_pol_supply","stilgar","jerboa_water_vial","Water Vials",6),
+            JarvisBackend.turnIn(row));
+        row.addProperty("canClaim", true);
+        assertNull(JarvisBackend.turnIn(row));
     }}

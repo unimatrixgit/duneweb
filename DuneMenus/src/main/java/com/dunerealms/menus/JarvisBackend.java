@@ -600,9 +600,70 @@ final class JarvisBackend implements Backend, Listener {
                 long progress = row.has("progress") ? row.get("progress").getAsLong() : 0;
                 int percent = target <= 0 ? 0 : (int)Math.max(0, Math.min(100, Math.round(progress * 100d / target)));
                 result.add(new Mission(kind+":"+text(row,"id"), display(row,"title"), Material.WRITABLE_BOOK,
-                    state, percent, claim, display(row,"objective"), revision(row)));
+                    state, percent, claim, display(row,"objective"), revision(row), kind.equals("pol") ? turnIn(row) : null));
             }
             return List.copyOf(result);
+        });
+    }
+
+    static TurnIn turnIn(JsonObject row) {
+        String state=text(row,"state");
+        if(websiteOnly(row)||yes(row,"canClaim")||state.equals("claimed")||!(yes(row,"canStart")||state.equals("active")))return null;
+        var supply=row.get("supply");
+        if(supply!=null&&supply.isJsonObject()){
+            var requirement=supply.getAsJsonObject();
+            String role=text(requirement,"role"), item=text(requirement,"item");
+            if(role.isBlank()||item.isBlank()||!requirement.has("quantity"))return null;
+            int quantity=requirement.get("quantity").getAsInt();
+            if(quantity<1)return null;
+            return new TurnIn("prepare_pol_supply",role,item,display(requirement,"label"),quantity);
+        }
+        String metric=text(row,"metric");
+        if(Set.of("pol-jerboa-meat-25","pol-jerboa-meat-50").contains(metric))
+            return new TurnIn("prepare_husbandry_turnin","shadout_mapes",metric,"cooked Jerboa meat",0);
+        return null;
+    }
+
+    @Override public CompletableFuture<Result> missionTurnIn(Player player, Mission mission) {
+        TurnIn shown=mission.turnIn();
+        if(shown==null||!mission.id().startsWith("pol:"))return CompletableFuture.completedFuture(Result.no("This turn-in is unavailable."));
+        UUID owner=player.getUniqueId();
+        return once(player,()->{
+            UUID npc;
+            try { npc=jarvis.questCharacterNpc(player,shown.role()); }
+            catch(RuntimeException failure){return CompletableFuture.completedFuture(Result.no("Stand near the assigned mission contact."));}
+            String id=mission.id().substring(4);
+            return remote(player,()->{
+                for(var entry:quests(owner,"pol")){
+                    var row=entry.getAsJsonObject();
+                    if(!id.equals(text(row,"id")))continue;
+                    if(!shown.equals(turnIn(row))||!java.util.Objects.equals(mission.revision(),revision(row)))
+                        throw new IOException("The mission changed. Reopen your journal.");
+                    var request=action(shown.action());
+                    request.addProperty("kind","pol");
+                    request.addProperty("definitionId",id);
+                    request.addProperty("npcUuid",npc.toString());
+                    request.addProperty("confirmed",true);
+                    request.addProperty("requestId",UUID.randomUUID().toString());
+                    return accepted(jarvis.requestQuests(owner,request));
+                }
+                throw new IOException("The mission is no longer available.");
+            }).thenApply(permit->{
+                try {
+                    if(!npc.equals(jarvis.questCharacterNpc(player,shown.role())))
+                        return Result.no("Return to the original mission contact.");
+                    if(shown.action().equals("prepare_husbandry_turnin"))jarvis.husbandryTurnin(player,permit);
+                    else {
+                        if(!shown.role().equals(text(permit,"role"))||!shown.metric().equals(text(permit,"item"))
+                            ||permit.get("quantity").getAsInt()!=shown.quantity())
+                            return Result.no("Mission supplies changed. Reopen your journal.");
+                        jarvis.polSupplyTurnin(player,permit);
+                    }
+                    return Result.yes("Turn-in recorded.");
+                }catch(Exception failure){
+                    return Result.no(failure.getMessage()==null?"The turn-in could not be recorded.":failure.getMessage());
+                }
+            });
         });
     }
 
