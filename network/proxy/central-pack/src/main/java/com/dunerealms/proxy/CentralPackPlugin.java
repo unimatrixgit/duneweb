@@ -58,7 +58,13 @@ public final class CentralPackPlugin {
   ResourcePackInfo current=pack;
   Player player=event.getPlayer();
   if(current!=null&&player.isActive()&&offered.put(player.getUniqueId(),player)!=player){
-   player.sendResourcePackOffer(current);
+   try{
+    player.sendResourcePackOffer(current);
+   }catch(RuntimeException failure){
+    // No offer was queued. Permit a later attempt on this connection.
+    offered.remove(player.getUniqueId(),player);
+    logger.warn("Could not queue the central resource pack offer",failure);
+   }
   }
  }
 
