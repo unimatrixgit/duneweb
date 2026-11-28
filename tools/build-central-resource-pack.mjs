@@ -8,6 +8,7 @@ import {profiles,textureEntries,zip} from './build-planet-texture-packs.mjs';
 const texturePrefix='assets/minecraft/textures/';
 const packPrefix='assets/dunerealms/textures/planets/';
 const blocksAtlas='assets/minecraft/atlases/blocks.json';
+const generatedLicenceText=new Set(['CREDITS-Sand.txt','LICENSE-Sand-Luanti.txt']);
 const cubeItems=fs.readFileSync(new URL('../JarvisConnector/src/main/resources/planet-cube-items.txt',import.meta.url),'utf8')
  .split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
 if(new Set(cubeItems).size!==cubeItems.length||cubeItems.some(item=>!/^[a-z0-9_]+$/.test(item)))throw Error('Invalid planet cube item catalogue');
@@ -19,7 +20,7 @@ function addEntry(entries,name,bytes){
  entries.set(name,bytes);
 }
 
-export function centralPackEntries(base){
+export function centralPackEntries(base,planetEntries=textureEntries){
  const merged=new Map(base);
  if(!merged.has('pack.mcmeta'))throw Error('The base must be an extracted network resource pack');
  const packInfo=JSON.parse(merged.get('pack.mcmeta'));
@@ -29,12 +30,14 @@ export function centralPackEntries(base){
  const sprites=new Map(atlas.sources.filter(source=>source.type==='single'||source.type==='minecraft:single')
   .map(source=>[source.sprite??source.resource,source.resource]));
  for(const planet of Object.keys(profiles)){
-  for(const [name,bytes] of textureEntries(planet)){
+  for(const [name,bytes] of planetEntries(planet)){
    if(name==='pack.mcmeta')continue;
    const target=name.startsWith(texturePrefix)
     ?packPrefix+planet+'/'+name.slice(texturePrefix.length)
     :'licenses/planet-materials/'+name;
-   addEntry(merged,target,bytes);
+   // The standalone planet archives retain their existing published checksums.
+   const content=generatedLicenceText.has(name)?Buffer.from(bytes.toString('utf8').replaceAll('\r\n','\n')):bytes;
+   addEntry(merged,target,content);
   }
   for(const material of cubeItems){
    const id=planet+'/'+material;

@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {build,profiles,textureEntries,protectedTextures} from './build-planet-texture-packs.mjs';
+import {build,profiles,textureEntries,protectedTextures,zip} from './build-planet-texture-packs.mjs';
 import {sandPalettes} from './flat-sand.mjs';
 import {centralPackEntries} from './build-central-resource-pack.mjs';
 
@@ -113,4 +113,23 @@ test('the central builder preserves compatible common runtime assets and leaves 
  for(const name of inherited)assert.deepEqual(entries.get(name),base.get(name),name);
  assert(!entries.has('assets/minecraft/textures/block/stone.png'));
  assert(entries.has('assets/dunerealms/textures/planets/arrakis/block/stone.png'));
+});
+
+test('central generated licence text has identical ZIP bytes for Windows and LF inputs',()=>{
+ const inherited=Buffer.from('Production attribution\r\nKeep verbatim\r\n');
+ const base=new Map([
+  ['pack.mcmeta',Buffer.from(JSON.stringify({pack:{pack_format:64}}))],
+  ['CREDITS-Sand.txt',inherited],
+  ['LICENSE-Sand-Luanti.txt',inherited]
+ ]);
+ const names=['CREDITS-Sand.txt','LICENSE-Sand-Luanti.txt'];
+ const text='Copyright © 2026\nTerms remain intact.\n';
+ const fixture=eol=>()=>new Map(names.map(name=>[name,Buffer.from(text.replaceAll('\n',eol))]));
+ const windows=centralPackEntries(base,fixture('\r\n'));
+ const linux=centralPackEntries(base,fixture('\n'));
+ assert.deepEqual(zip(windows),zip(linux));
+ for(const name of names){
+  assert.deepEqual(windows.get(name),inherited);
+  assert.equal(windows.get('licenses/planet-materials/'+name).toString('utf8'),text);
+ }
 });
