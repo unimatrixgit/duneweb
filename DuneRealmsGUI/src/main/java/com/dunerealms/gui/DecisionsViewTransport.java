@@ -19,7 +19,7 @@ public interface DecisionsViewTransport {
         }
     }
 
-    enum Style { AUTO, ORGANISATION, EXCHANGE, EXCHANGE_CHECKOUT, HOUSE, JOURNAL, CODEX, ITEM_ARCHIVE, GUILD, SPICE }
+    enum Style { AUTO, ORGANISATION, EXCHANGE, EXCHANGE_CHECKOUT, HOUSE, JOURNAL, CODEX, ITEM_ARCHIVE, GUILD, SPICE, WORKSHOP, DECISION_DETAIL, WAR_MUSTER }
     record Identity(String logo, String mentat, int portrait) {}
 
     record Document(String title, String description, List<Card> cards, Style style, Identity identity) {
