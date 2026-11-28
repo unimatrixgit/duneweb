@@ -58,7 +58,9 @@ final class WarObjectives implements Listener,AutoCloseable {
  @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)public void interact(PlayerInteractEntityEvent event){
   UUID province=hitboxes.get(event.getRightClicked().getUniqueId());if(province==null)return;event.setCancelled(true);if(event.getHand()!=org.bukkit.inventory.EquipmentSlot.HAND)return;
   Marker marker=markers.get(province);if(marker==null)return;Player player=event.getPlayer();JsonObject target=worker.objective(player,marker.campaign(),province);if(target==null)return;
-  var gui=Bukkit.getPluginManager().getPlugin("DunerealmsGUI");if(gui==null||!gui.isEnabled()){player.sendMessage("Open your Imperial Codex after the menu service returns.");return;}
+  var gui=Bukkit.getPluginManager().getPlugin("DuneMenus");
+  if(gui==null||!gui.isEnabled())gui=Bukkit.getPluginManager().getPlugin("DunerealmsGUI");
+  if(gui==null||!gui.isEnabled()){player.sendMessage("Open your Imperial Codex after the menu service returns.");return;}
   try{gui.getClass().getMethod("warObjective",Player.class,JsonObject.class,Runnable.class).invoke(gui,player,target,(Runnable)()->captureMarker(player,marker.hitbox()));}catch(ReflectiveOperationException failure){player.sendMessage("The Home Block deed menu is temporarily unavailable.");}
  }
  @EventHandler public void loaded(ChunkLoadEvent event){Bukkit.getScheduler().runTask(plugin,worker::refreshObjectives);}

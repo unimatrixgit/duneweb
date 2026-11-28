@@ -57,6 +57,11 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
 
     Backend backend() { return backend; }
 
+    public void warObjective(Player player, com.google.gson.JsonObject target, Runnable capture) {
+        if (!getServer().isPrimaryThread() || !player.isOnline() || !player.hasPermission("dunemenus.use")) return;
+        new WarObjectiveMenu(this, player, target.deepCopy(), capture).open();
+    }
+
     void requestPackStatus(Player player) {
         if (player.isOnline()) player.sendPluginMessage(this, PACK_CONTROL,
                 "common-status".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
