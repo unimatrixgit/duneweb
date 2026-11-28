@@ -37,10 +37,11 @@ final class OrganisationMenus implements Listener {
  void command(Player player,String kind,String[] args){
   if(args.length==0){open(player,kind);return;}
   String action=args[0].toLowerCase(Locale.ROOT);
-  if(!Set.of("list","members","motd","home","sethome","claim","expand").contains(action)||
-    args.length>(action.equals("expand")?3:action.equals("list")?1:2)||
+  boolean deploy=action.equals("deploy");
+  if(!Set.of("list","members","motd","home","sethome","claim","expand","warstatus","deployments","deploy").contains(action)||
+    args.length>(action.equals("expand")||deploy?3:action.equals("list")?1:2)||deploy&&args.length<2||
     action.equals("expand")&&(args.length<2||!Set.of("north","east","south","west","all").contains(args[1].toLowerCase(Locale.ROOT)))){
-   player.sendMessage("Use list, members, motd, home, sethome, claim, or expand <direction>. Add the organisation ID when you belong to several.");
+   player.sendMessage("Use list, members, motd, home, sethome, claim, expand <direction>, warstatus, deployments, or deploy <war-key>. Add the organisation ID when you belong to several.");
    return;
   }
   if(!busy.add(player.getUniqueId()))return;
@@ -60,7 +61,7 @@ final class OrganisationMenus implements Listener {
      for(var value:rows){var row=value.getAsJsonObject();player.sendMessage(name(row)+" · "+row.get("id").getAsString());}
      return;
     }
-    int idIndex=action.equals("expand")?2:1;
+    int idIndex=action.equals("expand")||deploy?2:1;
     JsonObject row=null;
     if(args.length>idIndex){
      for(var value:rows){var candidate=value.getAsJsonObject();if(candidate.get("id").getAsString().equalsIgnoreCase(args[idIndex])){row=candidate;break;}}
@@ -74,6 +75,8 @@ final class OrganisationMenus implements Listener {
      }
      case "motd"->player.sendMessage(row.has("motd")?row.get("motd").getAsString():"No message has been published.");
      case "claim"->player.sendMessage("Claimed chunks: "+(row.has("usedChunks")?row.get("usedChunks").getAsString():"Unavailable"));
+     case "warstatus"->warReportText(player);
+     case "deployments","deploy"->deploymentCommand(player,kind,row,deploy?args[1]:null);
      case "home"->perform(player,kind,row,"travel-home",null,false);
      case "sethome","expand"->{
       if(!row.get("canManage").getAsBoolean()||!row.has("claimRevision")||row.get("claimRevision").isJsonNull()){
@@ -146,6 +149,38 @@ final class OrganisationMenus implements Listener {
   put(panel,49,"War report","Home Blocks conquered · Campaign progress\nWar control remains on the website",Material.IRON_SWORD,()->warStatus(p,()->organisation(p,data,kind,row)));
   boolean war=row.has("wars")&&!row.getAsJsonArray("wars").isEmpty();put(panel,43,"War Transport",war?"Deploy for an active war\nShared Imperial boarding windows":"Unavailable · no active clan war",war?Material.CROSSBOW:Material.GRAY_DYE,()->{if(war)wars(p,data,kind,row);else organisation(p,data,kind,row);});
   put(panel,45,"Back","Your organisations",Material.ARROW,()->start(p,data));close(panel,p);show(p,panel);
+ }
+ private void deploymentCommand(Player player,String kind,JsonObject row,String key){
+  var wars=row.getAsJsonArray("wars");
+  if(wars==null||wars.isEmpty()){player.sendMessage("No active deployments for this organisation.");return;}
+  for(var value:wars){
+   var war=value.getAsJsonObject();
+   String id=war.get("keyId").getAsString();
+   if(key==null)player.sendMessage(war.get("targetName").getAsString()+" · "+id);
+   else if(id.equalsIgnoreCase(key)){perform(player,kind,row,"war-transport",id,false);return;}
+  }
+  if(key!=null)player.sendMessage("Choose a current key from your organisation's deployments.");
+ }
+ private void warReportText(Player player){
+  UUID owner=player.getUniqueId(),world=player.getWorld().getUID();
+  Bukkit.getScheduler().runTaskAsynchronously(plugin,()->{
+   JsonObject report;
+   try{report=bridge.warReport(owner);}catch(Exception unavailable){report=null;}
+   JsonObject result=report;
+   if(!plugin.isEnabled())return;
+   Bukkit.getScheduler().runTask(plugin,()->{
+    if(!player.isOnline()||!world.equals(player.getWorld().getUID()))return;
+    if(result==null){player.sendMessage("War reports are temporarily unavailable.");return;}
+    var campaigns=result.getAsJsonArray("campaigns");
+    if(campaigns==null||campaigns.isEmpty()){player.sendMessage("No active deployment.");return;}
+    for(var value:campaigns)for(var teamValue:value.getAsJsonObject().getAsJsonArray("teams")){
+     var team=teamValue.getAsJsonObject();
+     player.sendMessage(team.get("name").getAsString()+" · "+team.get("homeBlocks").getAsInt()+" / "+
+      team.get("totalHomeBlocks").getAsInt()+" Home Blocks · "+team.get("progressPercent").getAsInt()+"% control · "+
+      team.get("players").getAsInt()+" / "+team.get("capacity").getAsInt()+" roster");
+    }
+   });
+  });
  }
  private void warStatus(Player p,Runnable back){
   var screen=panel(p,"War report",false);JsonObject result;
