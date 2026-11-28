@@ -23,6 +23,8 @@ with zipfile.ZipFile(pack,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
 for module,name in [('DuneMenus','DuneMenus.jar'),('DuneEss','DuneRealms-Essentials.jar'),('DuneLobby','DuneRealms-Lobby.jar'),('DuneRealms-minecraft-only','DuneRealms-Core.jar'),('JarvisConnector','jarvistranslator.jar')]:
  shutil.copy2(root/module/'build/libs'/name,out/name)
 shutil.copy2(root/'tools/install-dunemenus-release.py',out/'install-dunemenus-release.py')
+shutil.copy2(root/'network/resource-pack/dunemenus-v7.nginx.conf',out/'dunemenus-v7.nginx.conf')
+shutil.copy2(root/'tools/publish-dunemenus-pack.py',out/'publish-dunemenus-pack.py')
 manifest={'source':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),'input_zip_sha256':'6d3cde343ba09fb7088a3a07b0c54c96eeb629c82c527993a76000013c305b60','pack_url':'https://www.dunerealms.com/downloads/'+pack.name,'files':{}}
 for p in sorted(out.iterdir()):
  if p.is_file() and p.name!='release.json':
