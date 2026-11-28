@@ -49,7 +49,10 @@ export function createGameRihlaAPI(central,bank,settings={},deps={}){
   const fields={
    read:['action','uuid'],quote:['action','uuid','amount','recipientUuid'],
    create:['action','uuid','amount','recipientUuid','quoteReference','requestId'],
-   cancel:['action','uuid','number'],collect:['action','uuid','number']
+   cancel:['action','uuid','number'],collect:['action','uuid','number'],
+   cash_prepare:['action','uuid','server','requestId','direction','pieces'],
+   cash_settle:['action','uuid','server','requestId'],cash_lookup:['action','uuid','voucher'],
+   cash_redeem_bank:['action','uuid','server','requestId','voucher']
   };
   if(!Object.hasOwn(fields,input.action)||Object.keys(input).some(key=>!fields[input.action].includes(key)))
    return json({message:'Invalid Rihla request.'},400);
@@ -57,6 +60,10 @@ export function createGameRihlaAPI(central,bank,settings={},deps={}){
    const actor=await resolve(input.uuid);
    if(!actor)return json({message:'Link your active personal website account first.'},403);
    if(!bank)return json({message:'Rihla records are temporarily unavailable.'},503);
+   if(input.action.startsWith('cash_')){
+    if(typeof deps.cashLedger!=='function')return json({message:'Rihla cash custody is unavailable.'},503);
+    return json(await deps.cashLedger(actor,input));
+   }
    if(input.action==='create'&&deps.reservationsEnabled!==true&&typeof deps.postFee!=='function')
     return json({message:'Rihla transfer settlement is unavailable.'},503);
    if(input.action==='quote'||input.action==='create'){
