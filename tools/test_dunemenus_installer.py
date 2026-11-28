@@ -5,6 +5,7 @@ import pathlib
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 SPEC = importlib.util.spec_from_file_location('installer', pathlib.Path(__file__).with_name('install-dunemenus-release.py'))
 m = importlib.util.module_from_spec(SPEC)
@@ -32,9 +33,16 @@ class InstallerTests(unittest.TestCase):
         for name in sorted(m.JARS | {m.PACK}):
             payload = ('new-' + name).encode()
             (self.bundle / name).write_bytes(payload)
+            if name in m.JARS:
+                with ZipFile(self.bundle / name, 'w') as archive:
+                    archive.writestr('plugin.yml', 'name: ' + m.IDENTITIES[name])
+                    archive.writestr('build.txt', payload)
+                payload = (self.bundle / name).read_bytes()
             files[name] = {'sha256': hashlib.sha256(payload).hexdigest(), 'sha1': hashlib.sha1(payload).hexdigest()}
             if name in m.JARS:
-                (self.plugins / name).write_bytes(('old-' + name).encode())
+                with ZipFile(self.plugins / name, 'w') as archive:
+                    archive.writestr('plugin.yml', 'name: ' + m.IDENTITIES[name])
+                    archive.writestr('build.txt', 'old-' + name)
         (self.bundle / 'release.json').write_text(json.dumps({
             'source': 'a' * 40, 'files': files,
             'pack_url': 'https://www.dunerealms.com/downloads/' + m.PACK}))
@@ -138,6 +146,17 @@ class InstallerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Unexpected backend'):
             m.install(self.bundle, self.root, 'wrong', self.backup, self.run_service)
         self.assertEqual(self.calls, [])
+
+    def test_legacy_versioned_filenames_are_replaced_without_duplicates(self):
+        aliases = {'DuneRealms-Core.jar': 'DuneCore-1.0.10.jar',
+                   'DuneRealms-Essentials.jar': 'DuneEss-1.0.2.jar'}
+        for source, target in aliases.items():
+            (self.plugins / source).rename(self.plugins / target)
+        result = self.invoke()
+        for source, target in aliases.items():
+            self.assertFalse((self.plugins / source).exists())
+            self.assertEqual((self.plugins / target).read_bytes(), (self.bundle / source).read_bytes())
+            self.assertIn(target, result['jars'])
 
 
 if __name__ == '__main__':
