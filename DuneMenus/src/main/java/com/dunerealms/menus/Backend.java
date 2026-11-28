@@ -47,6 +47,9 @@ public interface Backend {
 
     // ---- wallet / travel ----
     default CompletableFuture<Long> balance(Player p) { return na(); }
+    default CompletableFuture<ItemStack> savedItem(Player p, UUID id, int revision) { return na(); }
+    default boolean inGuildLobby(Player p) { return false; }
+    default Result returnToGuild(Player p) { return Result.no("Guild return is temporarily unavailable."); }
     default CompletableFuture<List<World>> worlds(Player p) { return na(); }
     default CompletableFuture<Result> book(Player p, World destination) { return na(); }
     // ---- exchange (tab is "buy" | "kits" | "mine") ----

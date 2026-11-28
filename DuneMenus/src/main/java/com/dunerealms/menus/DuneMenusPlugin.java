@@ -94,6 +94,18 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
         }
         if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
         if (!p.hasPermission("dunemenus.use")) { p.sendMessage("No permission."); return true; }
+        if (a.length > 0 && a[0].equalsIgnoreCase("previewitem")) {
+            try {
+                if (a.length != 3) throw new IllegalArgumentException();
+                var id = java.util.UUID.fromString(a[1]);
+                int revision = Integer.parseInt(a[2]);
+                if (revision < 1 || revision > 999999) throw new IllegalArgumentException();
+                new SavedItemMenu(this, p, id, revision).open();
+            } catch (IllegalArgumentException invalid) {
+                p.sendMessage("Use /dm previewitem <saved-design-id> <revision>.");
+            }
+            return true;
+        }
         create(a.length == 0 ? "hub" : a[0], p, null).open();
         return true;
     }

@@ -20,6 +20,11 @@ final class HubMenu extends Menu {
         backdrop(Material.BLACK_STAINED_GLASS_PANE);
         for (int i = 0; i < 9; i += 2) put(i, Ui.pane(Material.CYAN_STAINED_GLASS_PANE));      // holo strip
         door(4, Material.WHITE_BANNER, "<#eed49a><b>Your House", "Allegiance and your Mentat", "house");
+        put(8, Ui.item(Material.TOTEM_OF_UNDYING, "<red><b>Emergency rescue", "<gray>Instant teleport and heal · 1,000 DM · 24 hours"),
+                click -> {
+                    end();
+                    if (!player.performCommand("duneess:rescue")) player.sendMessage("Emergency rescue is temporarily unavailable.");
+                });
         door(10, Material.COMPASS, "<#7fd6e8><b>Travel", "Imperial Guild passage", "travel");
         door(12, Material.EMERALD, "<#f2c94c><b>Exchange", "Buy and sell", "exchange");
         door(14, Material.WRITABLE_BOOK, "<#9fc27a><b>Missions", "Your journal", "missions");

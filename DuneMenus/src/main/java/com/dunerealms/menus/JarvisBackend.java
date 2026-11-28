@@ -294,6 +294,20 @@ final class JarvisBackend implements Backend, Listener {
         return Long.parseLong(text(data,key));
     }
 
+    @Override public CompletableFuture<ItemStack> savedItem(Player player, UUID id, int revision) {
+        UUID owner=player.getUniqueId();
+        return remote(player,()->accepted(jarvis.requestItemPreview(owner,id,revision)))
+            .thenApply(view->jarvis.buildItemPreview(player,view,false));
+    }
+
+    @Override public boolean inGuildLobby(Player player) { return guildLobby(player); }
+
+    @Override public Result returnToGuild(Player player) {
+        if (guildLobby(player)) return Result.no("You are already in the Guild lobby.");
+        jarvis.returnGuild(player);
+        return Result.yes("Guild return requested.");
+    }
+
     @Override public CompletableFuture<List<World>> worlds(Player player) {
         if (!guildLobby(player)) return CompletableFuture.failedFuture(new Unavailable());
         UUID owner = player.getUniqueId();
