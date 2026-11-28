@@ -1,0 +1,4 @@
+# Set both fields from the central pack release manifest after publishing the ZIP.
+# Keep disabled until the backend world overlays are replaced.
+url=
+sha1=
