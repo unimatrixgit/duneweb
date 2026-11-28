@@ -102,7 +102,7 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
   Bukkit.getScheduler().runTaskTimer(this,this::tick,20L,20L);
   Bukkit.getScheduler().runTaskLater(this,this::ensureRegistrar,40L);
   new QuartermasterNpc(this,p->quests.quartermaster(p,()->exchange.open(p),()->exchange.openKits(p)));
-  polQuestNpcs=new PolQuestNpc(this,(p,role)->{if(role.key().equals("war_marshal"))openMenu(p,"war");else if(role.key().equals("guild_navigator"))openMenu(p,"travel");else quests.openRole(p,role);});
+  polQuestNpcs=new PolQuestNpc(this,(p,role)->{if(role.key().equals("war_marshal"))openMenu(p,"war");else quests.openRole(p,role);});
   Bukkit.getScheduler().runTaskTimer(this,()->{for(Player p:Bukkit.getOnlinePlayers()){refreshSidebar(p);}},80L,600L);
   getLogger().info("House selector and Mentat screens enabled; central J.A.R.V.I.S. bridge; no Core/Lobby replacement.");
  }
@@ -194,7 +194,7 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
   for(int i=0;i<GuildRoutes.ALL.size();i++){
    var route=GuildRoutes.ALL.get(i);boolean allowed=allowedDestinations.contains(route.world());
    String unavailable="Unavailable · another House world";
-   var item=icon(p,route.name(),allowed?detail:unavailable,"drgui_transparent",allowed?Material.ENDER_PEARL:Material.GRAY_DYE);
+   var item=icon(route.name(),allowed?detail:unavailable,allowed?Material.ENDER_PEARL:Material.GRAY_DYE);
    int centre=CENTRES[i];
    for(int row=i<3?-1:0;row<=1;row++)for(int col=-1;col<=1;col++){
     int slot=centre+row*9+col;
@@ -303,7 +303,7 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
   String current=selection(data),chosen=picked!=null?picked:current;
   Screen screen=screen(p,"Choose your House",0xE300+(chosen==null?0:Arrays.asList(IDS).indexOf(chosen)+1));
   for(int i=0;i<IDS.length;i++){String id=IDS[i];int centre=CENTRES[i];boolean selected=id.equals(chosen);
-   var item=icon(p,houseName(data,id),selected?"Your current House":"Declare allegiance to this House","drgui_transparent",Material.PAPER);menuArt(item,"house_"+id);
+   var item=icon(houseName(data,id),selected?"Your current House":"Declare allegiance to this House",Material.PAPER);menuArt(item,"house_"+id);
    Runnable allegiance=()->declareHouse(p,data,id,true);
    for(int row=i<3?-1:0;row<=1;row++)for(int col=-1;col<=1;col++){int slot=centre+row*9+col;screen.inventory.setItem(slot,item.clone());screen.actions.put(slot,allegiance);}
   }
@@ -328,7 +328,7 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
   String house=selection(data);if(house==null){select(p,data,null);return;}
   JsonObject mentor=data.getAsJsonObject("mentat");String name=mentor.get("name").getAsString();int index=Arrays.asList(IDS).indexOf(house);
   Screen screen=screen(p,"Your Mentat · "+name,0xE310+index);
-  var portrait=icon(p,name,houseName(data,house),"drgui_transparent",Material.PLAYER_HEAD);menuArt(portrait,"mentat_"+house);screen.inventory.setItem(13,portrait);
+  var portrait=icon(name,houseName(data,house),Material.PLAYER_HEAD);menuArt(portrait,"mentat_"+house);screen.inventory.setItem(13,portrait);
   button(screen,p,38,"Open Mentat Report","Personal level, Reputation and active quests",Material.WRITABLE_BOOK,()->quests.open(p));
   button(screen,p,42,"Spacing Guild travel","Book passage to your House world",Material.COMPASS,()->openGuild(p,null));
   button(screen,p,45,"Your House",houseName(data,house),Material.ARROW,()->select(p,data,house));
@@ -339,8 +339,8 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
  private static void menuArt(ItemStack item,String artwork){var meta=item.getItemMeta();meta.getPersistentDataContainer().set(new NamespacedKey("dunerealms","menu_art"),PersistentDataType.STRING,artwork);item.setItemMeta(meta);}
  private void report(Player p){p.closeInventory();p.sendMessage(Component.text("Open your Mentat Report →",NamedTextColor.GOLD).clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl("https://clans.dunerealms.com/#quests/quests")));}
  private Screen screen(Player p,String title,int glyph){Screen s=new Screen(p);Component heading=guiPackLoaded.contains(p.getUniqueId())?Component.text(GuiArtwork.background(glyph),NamedTextColor.WHITE).font(Key.key("dunerealms:house_selector")):Component.text(title,NamedTextColor.GOLD);s.inventory=Bukkit.createInventory(s,54,heading);return s;}
- private ItemStack icon(Player p,String title,String description,String model,Material fallback){ItemStack item=new ItemStack(guiPackLoaded.contains(p.getUniqueId())?Material.PAPER:fallback);var meta=item.getItemMeta();meta.displayName(Component.text(title,NamedTextColor.GOLD));meta.lore(List.of(Component.text(description,NamedTextColor.GRAY)));if(guiPackLoaded.contains(p.getUniqueId()))meta.setItemModel(new NamespacedKey("dunerealms",model));item.setItemMeta(meta);return item;}
- private void button(Screen s,Player p,int slot,String title,String description,Material material,Runnable action){s.inventory.setItem(slot,icon(p,title,description,"drgui_transparent",material));s.actions.put(slot,action);}
+ private ItemStack icon(String title,String description,Material material){ItemStack item=new ItemStack(material);var meta=item.getItemMeta();meta.displayName(Component.text(title,NamedTextColor.GOLD));meta.lore(List.of(Component.text(description,NamedTextColor.GRAY)));item.setItemMeta(meta);return item;}
+ private void button(Screen s,Player p,int slot,String title,String description,Material material,Runnable action){s.inventory.setItem(slot,icon(title,description,material));s.actions.put(slot,action);}
  private void expire(Screen screen){Bukkit.getScheduler().runTaskLater(this,screen.gate::expire,2400L);}
  @EventHandler public void click(InventoryClickEvent event){if(!(event.getView().getTopInventory().getHolder() instanceof Screen s))return;event.setCancelled(true);
   if(!(event.getWhoClicked() instanceof Player p)||!p.getUniqueId().equals(s.owner)||event.getClickedInventory()!=s.inventory||event.getClick()!=ClickType.LEFT)return;

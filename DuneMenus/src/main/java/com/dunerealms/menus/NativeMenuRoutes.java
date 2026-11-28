@@ -6,12 +6,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.bukkit.NamespacedKey;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Villager;
+import org.bukkit.persistence.PersistentDataType;
 
 /** Routes menu-only calls made by the existing server commands and NPCs. */
 final class NativeMenuRoutes implements AutoCloseable {
+    private static final NamespacedKey GUILD_NAVIGATOR = new NamespacedKey("dunerealms", "guild");
     private static final List<String> COMMANDS = List.of("dunecore:dune", "duneess:duneess", "duneess:exchange", "duneess:dune");
     private static final Map<String, String> DUNE_SERVICES = Map.ofEntries(
             Map.entry("menu", "dm"), Map.entry("faction", "house"), Map.entry("house", "house"),
@@ -34,13 +38,20 @@ final class NativeMenuRoutes implements AutoCloseable {
                 if (name.equals("duneess:dune")) {
                     String target = duneService(args);
                     if (target != null) {
-                        return plugin.getCommand(target).execute(sender, "dune " + args[0],
-                                Arrays.copyOfRange(args, 1, args.length));
+                        PluginCommand destination = plugin.getCommand(target);
+                        if (destination != null)
+                            return destination.execute(sender, "dune " + args[0], Arrays.copyOfRange(args, 1, args.length));
                     }
                 }
                 String menu = menuFor(name, args);
                 if (menu != null && sender instanceof Player player && player.hasPermission("dunemenus.use")) {
-                    plugin.create(menu, player, null).open();
+                    if (name.equals("duneess:duneess") && menu.equals("travel") && player.isSneaking()
+                            && player.getNearbyEntities(5, 3, 5).stream().anyMatch(entity -> entity instanceof Villager
+                            && entity.getPersistentDataContainer().has(GUILD_NAVIGATOR, PersistentDataType.BYTE))) {
+                        plugin.openNativeQuestContact(player, "guild_navigator");
+                    } else {
+                        plugin.openMenu(player, menu);
+                    }
                     return true;
                 }
                 return original.onCommand(sender, invoked, label, args);
