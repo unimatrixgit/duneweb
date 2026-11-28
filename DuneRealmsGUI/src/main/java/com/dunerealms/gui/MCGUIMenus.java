@@ -65,7 +65,7 @@ final class MCGUIMenus implements AutoCloseable, Listener {
   for(int slot=0;slot<inventory.getSize();slot++){
    ItemStack item=inventory.getItem(slot);if(item==null||item.getType().isAir())continue;
    var meta=item.getItemMeta();String name=MenuDocument.clean(meta!=null&&meta.hasDisplayName()?plain.serialize(meta.displayName()):item.getType().name().replace('_',' '));
-   if(name.isBlank()||!actions.containsKey(slot)&&item.getType().name().endsWith("STAINED_GLASS_PANE"))continue;
+   if(name.isBlank()||actions.get(slot)==null&&item.getType().name().endsWith("STAINED_GLASS_PANE"))continue;
    List<String> lore=meta!=null&&meta.hasLore()?meta.lore().stream().map(plain::serialize).map(MenuDocument::clean).filter(s->!s.isBlank()).toList():List.of();
    if(meta!=null&&meta.hasItemModel()&&meta.getItemModel().getKey().equals("drgui_transparent")&&!transparent.add(name+lore))continue;Runnable action=actions.get(slot);if(action!=null&&!aliases.add(action)||action==null&&!decorations.add(name+item.getType()+lore))continue;
    String material=item.getType().name().toLowerCase(Locale.ROOT),quality="";if(meta!=null){String art=meta.getPersistentDataContainer().get(new NamespacedKey("dunerealms","menu_art"),org.bukkit.persistence.PersistentDataType.STRING);if(art!=null&&art.matches("[a-z0-9_]{1,70}"))material=art;}
@@ -75,7 +75,8 @@ final class MCGUIMenus implements AutoCloseable, Listener {
   GuiSession gate=suppliedGate==null?new GuiSession(p.getUniqueId()):suppliedGate;
   Session old=sessions.remove(p.getUniqueId());if(old!=null)old.finish();
   try{
-   Session s=new Session(p,title,description,cards,Map.copyOf(actions),gate);sessions.put(p.getUniqueId(),s);p.closeInventory();s.schedule();
+   Map<Integer,Runnable> callbacks=new HashMap<>(actions);callbacks.values().removeIf(Objects::isNull);
+   Session s=new Session(p,title,description,cards,Map.copyOf(callbacks),gate);sessions.put(p.getUniqueId(),s);p.closeInventory();s.schedule();
    Bukkit.getScheduler().runTaskLater(plugin,()->{if(sessions.get(p.getUniqueId())==s){s.finish();sessions.remove(p.getUniqueId());}},2400L);return true;
   }catch(Exception failure){gate.expire();plugin.getLogger().warning("MC GUI menu unavailable: "+failure.getClass().getSimpleName());p.sendMessage("This menu is temporarily unavailable. Reopen your Imperial Codex.");return true;}
  }
