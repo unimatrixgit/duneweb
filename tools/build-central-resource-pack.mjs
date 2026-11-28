@@ -129,12 +129,15 @@ export function buildCentralPack(baseDir,output,version,assetDirectories=[]){
  const metadata=JSON.parse(entries.get('pack.mcmeta'));
  metadata.pack.description='DuneRealms Central Resource Pack v'+version;
  entries.set('pack.mcmeta',json(metadata));
- const bytes=zip(entries),filename='DuneRealms-Central-v'+version+'.zip';
+ const sizes=[];
+ const bytes=zip(entries,(name,compressedBytes)=>sizes.push({name,compressedBytes}));
+ const filename='DuneRealms-Central-v'+version+'.zip';
+ const largestEntries=sizes.sort((a,b)=>b.compressedBytes-a.compressedBytes).slice(0,10);
  if(bytes.length>=250*1024*1024)throw Error('The central pack exceeds the Java client download limit');
  const manifest={
   filename,url:'https://www.dunerealms.com/downloads/'+filename,
   sha1:hash('sha1',bytes),sha256:hash('sha256',bytes),
-  bytes:bytes.length,profiles:Object.fromEntries(Object.entries(profiles).map(([id,profile])=>[id,profile.aliases]))
+  bytes:bytes.length,largestEntries,profiles:Object.fromEntries(Object.entries(profiles).map(([id,profile])=>[id,profile.aliases]))
  };
  fs.mkdirSync(output,{recursive:true});
  fs.writeFileSync(path.join(output,filename),bytes);

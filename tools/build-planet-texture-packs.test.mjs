@@ -158,3 +158,17 @@ test('source assets combine only recognized additive JSON and report every colli
   error=>error.message.includes(lang+'#dune')&&error.message.includes(texture));
  assert.throws(()=>mergePackAssets(first,[inputs({'assets/dr_arrakis/../logo.png':'bad'})]),/Invalid resource asset path/);
 });
+
+test('the supplied DuneMenus logo glyph points to compact shared artwork',()=>{
+ const originalSource=new URL('../network/resource-pack/shared/',import.meta.url);
+ const fontFile='assets/dunerealms/font/menu.json';
+ const font=JSON.parse(fs.readFileSync(new URL(fontFile,originalSource)));
+ const provider=font.providers.find(entry=>entry.chars.includes('\ue000'));
+ assert.equal(provider.file,'dunerealms:gui/menu-logo.png');
+ assert(provider.ascent<=provider.height);
+ const image=fs.readFileSync(new URL('assets/dunerealms/textures/gui/menu-logo.png',originalSource));
+ assert.equal(image.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+ assert(image.readUInt32BE(16)<=96);
+ assert(image.readUInt32BE(20)<=36);
+ assert(image.length<16*1024);
+});
