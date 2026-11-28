@@ -11,6 +11,7 @@ final class GuiSession {
  private final AtomicBoolean used=new AtomicBoolean();
  GuiSession(UUID owner){this.owner=owner;CURRENT.put(owner,this);}
  boolean claim(UUID actor){return owner.equals(actor)&&System.nanoTime()<expires&&CURRENT.get(owner)==this&&used.compareAndSet(false,true)&&CURRENT.remove(owner,this);}
+ Runnable claimAction(UUID actor,Runnable action){return action!=null&&claim(actor)?action:null;}
  private volatile UUID formWorld;
  void markFormVisible(UUID world){formWorld=world;}
  static boolean hasVisibleForm(UUID owner,UUID world){
