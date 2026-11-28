@@ -112,7 +112,7 @@ public final class DuneGUI extends JavaPlugin implements Listener,CommandExecuto
    else p.sendMessage("Look at a quest NPC and use /npc skin #id.");
    return true;
   }
-  if(command.getName().equals("decisions")){quests.openDecisions(p,0);return true;}
+  if(command.getName().equals("decisions")){quests.decisionCommand(p,args);return true;}
   if(command.getName().equals("rosterkey")){if(args.length!=1)p.sendMessage("Use /rosterkey <team invite code>");else warMenus.accept(p,args[0]);return true;}
   if(command.getName().equals("warmuster")){warMenus.open(p);return true;}
   if(command.getName().equals("start")){quests.starterJournal(p);return true;}
