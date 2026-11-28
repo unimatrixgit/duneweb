@@ -21,12 +21,14 @@ commands:
     description: Open your starter equipment mission and repair journal
     usage: /start
   spice:
-    description: Open Arrakis Guild and Smuggler spice buyers
+    description: Open Arrakis spice buyers or collect payments
+    usage: /spice [collect]
   sellall:
     description: Sell all Melange Spice on Arrakis through P&O
     usage: /sellall [guild|smuggler]
   exchange:
-    description: Open the central bank Exchange to buy or sell items
+    description: Open the Exchange or collect paid items
+    usage: /exchange [collect]
   clan:
     description: Open your key-linked clan panel
   company:
@@ -35,7 +37,8 @@ commands:
     aliases: [polgui]
     description: Open your political office or run an office operation
   guildtravel:
-    description: Book or cancel twenty-minute Imperial passage to your House world
+    description: Book, check or cancel Imperial Guild passage
+    usage: /guildtravel [status|cancel|book <world>]
   drscoreboard:
     description: Toggle your private Personal XP, Reputation, bank and organisation scoreboard
   house:

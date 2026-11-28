@@ -31,6 +31,14 @@ final class SpiceMenus implements Listener {
   if(!arrakis(p)){p.sendMessage("Spice buyers are available on Arrakis only.");return;}if(!busy.add(p.getUniqueId())){p.sendMessage("Your spice sale is being processed.");return;}
   Bukkit.getScheduler().runTaskAsynchronously(plugin,()->{JsonObject data=null;String error=null;try{data=bridge.spice(p.getUniqueId(),q);}catch(Exception e){error=e.getMessage();}var result=data;var message=error;if(!plugin.isEnabled())return;Bukkit.getScheduler().runTask(plugin,()->{busy.remove(p.getUniqueId());if(!p.isOnline())return;if(result==null||result.has("rejectedStatus")){p.sendMessage(result!=null&&result.has("message")?result.get("message").getAsString():message==null?"Spice service unavailable. No unconfirmed inventory sale is made; committed sales remain payable.":message);return;}done.accept(result);});});
  }
+ void command(Player player,String[] args){
+  if(args.length==0){open(player);return;}
+  if(args.length==1&&args[0].equalsIgnoreCase("collect")){
+   if(arrakis(player))recover(player);else player.sendMessage("Spice payments can be collected on Arrakis.");
+   return;
+  }
+  player.sendMessage("Use /spice [collect] or /sellall [guild|smuggler].");
+ }
  void open(Player p){open(p,null);}
  void open(Player p,String selected){
   if(!arrakis(p)){p.sendMessage("Spice buyers are available on Arrakis only.");return;}
@@ -55,7 +63,7 @@ final class SpiceMenus implements Listener {
  private void settle(Player p,UUID id,boolean notify){var q=action("settle");q.addProperty("requestId",id.toString());call(p,q,data->{if(notify)p.sendMessage("Sold "+data.get("amount").getAsInt()+" Melange Spice. P&O paid "+money(data.get("netMinor").getAsLong())+" to your bank account.");});}
  @EventHandler public void join(PlayerJoinEvent e){Bukkit.getScheduler().runTaskLater(plugin,()->recover(e.getPlayer()),120);}
  private void recover(Player p){if(!arrakis(p))return;call(p,action("pending"),data->recoverNext(p,data.getAsJsonArray("pending").asList().stream().map(v->UUID.fromString(v.getAsString())).toList(),0));}
- private void recoverNext(Player p,List<UUID> ids,int index){if(index>=ids.size()||!arrakis(p))return;var q=action("settle");q.addProperty("requestId",ids.get(index).toString());call(p,q,data->recoverNext(p,ids,index+1));}
+ private void recoverNext(Player p,List<UUID> ids,int index){if(!arrakis(p))return;if(index>=ids.size()){p.sendMessage(ids.isEmpty()?"No spice payments are waiting.":"Pending spice payments processed.");return;}var q=action("settle");q.addProperty("requestId",ids.get(index).toString());call(p,q,data->recoverNext(p,ids,index+1));}
  private static void put(Panel panel,int slot,Material material,String name,String lore,Runnable action,String art){var item=new ItemStack(material);var meta=item.getItemMeta();meta.displayName(Component.text(name,NamedTextColor.GOLD));meta.lore(Arrays.stream(lore.split("\n")).map(line->Component.text(line,NamedTextColor.GRAY)).toList());if(art!=null)meta.getPersistentDataContainer().set(new NamespacedKey("dunerealms","menu_art"),org.bukkit.persistence.PersistentDataType.STRING,art);item.setItemMeta(meta);panel.inventory.setItem(slot,item);if(action!=null)panel.actions.put(slot,action);}
  private void show(Player p,Panel panel){if(BedrockForms.isBedrock(p)){var choices=panel.actions.entrySet().stream().map(entry->new BedrockForms.Choice(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(panel.inventory.getItem(entry.getKey()).getItemMeta().displayName()),"",entry.getValue())).toList();BedrockForms.show(plugin,p,"Arrakis · Spice buyer","P&O pays your personal bank account",choices);return;}if(!MCGUIMenus.show(p,"Arrakis · Spice buyer","Guild trade and quest-authorised smuggling",panel.inventory,panel.actions,panel.gate))p.openInventory(panel.inventory);}
  @EventHandler public void click(InventoryClickEvent e){if(!(e.getView().getTopInventory().getHolder() instanceof Panel panel))return;e.setCancelled(true);if(!panel.owner.equals(e.getWhoClicked().getUniqueId()))return;Runnable action=panel.actions.get(e.getRawSlot());if(action!=null&&panel.gate.claim(e.getWhoClicked().getUniqueId()))Bukkit.getScheduler().runTask(plugin,action);}

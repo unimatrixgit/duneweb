@@ -27,6 +27,11 @@ final class ExchangeMenus implements Listener,AutoCloseable {
  }
  private final java.util.concurrent.ConcurrentMap<UUID,org.bukkit.conversations.Conversation> priceInputs=new java.util.concurrent.ConcurrentHashMap<>();
  ExchangeMenus(JavaPlugin plugin,HouseBridge bridge,Consumer<Player> back,Predicate<Player> artwork){this.plugin=plugin;this.bridge=bridge;this.back=back;this.artwork=artwork;Bukkit.getPluginManager().registerEvents(this,plugin);Bukkit.getScheduler().runTaskTimer(plugin,()->{for(Player p:Bukkit.getOnlinePlayers())deliver(p,false);},80L,1200L);}
+ void command(Player player,String[] args){
+  if(args.length==0)open(player);
+  else if(args.length==1&&args[0].equalsIgnoreCase("collect"))deliver(player,true);
+  else player.sendMessage("Use /exchange [collect].");
+ }
  void open(Player p){deliver(p,false);var retry=retries.get(p.getUniqueId());if(retry!=null){purchase(p,retry);return;}list(p,false,0);}
  void openKits(Player p){deliver(p,false);kits(p,0);}
  private static String money(long value){return BigDecimal.valueOf(value,2).toPlainString()+" DM";}
