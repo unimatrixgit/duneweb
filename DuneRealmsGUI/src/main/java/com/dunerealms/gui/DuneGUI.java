@@ -70,7 +70,7 @@ public final class DuneGUI extends JavaPlugin implements Listener,CommandExecuto
   exchange=new ExchangeMenus(this,bridge,p->organisations.console(p),p->guiPackLoaded.contains(p.getUniqueId()));
   quests=new QuestMenus(this,bridge,p->organisations.console(p));warMenus=new WarMenus(this,bridge);
   itemPreviews=new ItemPreviewMenu(this,bridge,p->guiPackLoaded.contains(p.getUniqueId()));
-  organisations=new OrganisationMenus(this,bridge,p->fetch(p,null,0,null,data->mentat(p,data)),p->openGuild(p,null),p->fetch(p,null,0,null,data->select(p,data,null)),p->quests.open(p),p->exchange.open(p),p->spice.open(p),p->guiPackLoaded.contains(p.getUniqueId()));
+  organisations=new OrganisationMenus(this,bridge,p->fetch(p,null,0,null,data->mentat(p,data)),p->openGuild(p,null),p->fetch(p,null,0,null,data->select(p,data,null)),p->quests.open(p),p->quests.openDecisions(p,0),p->exchange.open(p),p->spice.open(p),p->guiPackLoaded.contains(p.getUniqueId()));
   registrar=new NamespacedKey(this,"house_registrar");
   modernMenus=new MCGUIMenus(this);
   ecologyArtwork=new EcologyArtwork(this);
