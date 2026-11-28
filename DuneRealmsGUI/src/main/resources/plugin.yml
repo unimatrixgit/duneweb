@@ -5,6 +5,8 @@ api-version: '1.21.8'
 depend: [JarvisTranslator]
 softdepend: [MCGUI, DecentHolograms, DuneLobby, DuneCore, DuneEss, DuneNPC, Vault, floodgate, ViaVersion]
 commands:
+  missions:
+    description: Browse, start or claim verified missions
   npc:
     description: Update the quest NPC you are looking at
     usage: /npc skin #id

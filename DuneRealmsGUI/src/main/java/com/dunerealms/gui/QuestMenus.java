@@ -38,6 +38,40 @@ final class QuestMenus implements Listener {
  }
  private void show(Player p,Panel screen){if(BedrockForms.isBedrock(p)){BedrockForms.show(plugin,p,screen.title,screen.description,List.copyOf(screen.choices));return;}if(MCGUIMenus.show(p,screen.title,screen.description,screen.inventory,screen.actions,screen.gate))return;p.openInventory(screen.inventory);Bukkit.getScheduler().runTaskLater(plugin,screen.gate::expire,2400L);}
  void close(){pending.clear();for(Player p:Bukkit.getOnlinePlayers())if(p.getOpenInventory().getTopInventory().getHolder() instanceof Panel)p.closeInventory();}
+ void missionCommand(Player player,String[] args){
+  if(args.length==0){open(player);return;}
+  String verb=args[0].toLowerCase(Locale.ROOT);
+  boolean list=verb.equals("list");
+  if(args.length!=(list?2:3)||!Set.of("list","show","start","claim").contains(verb)||
+    !Set.of("personal","pol").contains(args[1].toLowerCase(Locale.ROOT))){
+   player.sendMessage("Use /missions list <personal|pol> or /missions <show|start|claim> <personal|pol> <id>.");
+   return;
+  }
+  String kind=args[1].toLowerCase(Locale.ROOT);
+  roleScope.remove(player.getUniqueId());
+  var read=new JsonObject();read.addProperty("action","read");read.addProperty("kind",kind);
+  request(player,read,data->{
+   if(!"active".equals(text(data,"state",""))){player.sendMessage("No active quest season is available.");return;}
+   for(var value:data.getAsJsonArray("quests")){
+    var row=value.getAsJsonObject();String id=text(row,"id","");
+    if(list){if(!text(row,"state","").equals("claimed"))player.sendMessage(id+" · "+text(row,"title","Mission")+" · "+text(row,"state",""));continue;}
+    if(!id.equalsIgnoreCase(args[2]))continue;
+    if(website(row)){website(player);return;}
+    String state=text(row,"state","");
+    if(verb.equals("show")){
+     player.sendMessage(id+" · "+text(row,"title","Mission")+" · "+state);
+     player.sendMessage(text(row,"objective","Complete the verified objective."));
+     player.sendMessage("Progress: "+text(row,"progress","0")+" / "+text(row,"target","0"));
+    }else if(verb.equals("claim")&&yes(row,"canClaim")||
+      verb.equals("start")&&yes(row,"canStart")&&!yes(row,"canClaim")&&!Set.of("active","completed","claimed").contains(state)&&
+      (!row.has("cooldownUntil")||row.get("cooldownUntil").isJsonNull()||row.get("cooldownUntil").getAsLong()<=System.currentTimeMillis())){
+     act(player,kind,text(row,"branch",""),0,row,verb,false);
+    }else player.sendMessage("That mission action is unavailable at its current progress.");
+    return;
+   }
+   if(!list)player.sendMessage("That mission is not available to you.");
+  });
+ }
  void open(Player p){roleScope.remove(p.getUniqueId());var screen=panel(p,"Mission journal");put(screen,20,"Personal Experience","Your personal mission branches",Material.BOOK,()->load(p,"personal",null,null,0));put(screen,24,"Reputation","Your Reputation mission branches",Material.ENCHANTED_BOOK,()->load(p,"pol",null,null,0));put(screen,31,"Political decisions","Decisions available to your current offices",Material.WRITABLE_BOOK,()->openDecisions(p,0));put(screen,45,"Website Mentat Report","Open your full online journal",Material.MAP,()->website(p));put(screen,49,"Back","Imperial Codex",Material.ARROW,()->back.accept(p));show(p,screen);}
  void starterJournal(Player p){roleScope.remove(p.getUniqueId());load(p,"personal","h",null,0);}
  void openRole(Player p,PolQuestNpc.Role role){roleScope.put(p.getUniqueId(),role);if(role.branches().contains("prologue")){housePrologue(p,role);return;}load(p,"pol",null,null,0);}
@@ -194,7 +228,8 @@ final class QuestMenus implements Listener {
   put(screen,30,"I understand","Confirm that you have read this briefing",Material.LIME_DYE,()->{try{bridge.citizenIntroduction(p);p.closeInventory();p.sendMessage(Component.text("Citizen briefing submitted. Refresh your mission journal in a few seconds to claim its verified reward.",NamedTextColor.GREEN));}catch(Exception unavailable){p.sendMessage("The briefing could not be recorded. Please reopen the journal.");}});
   put(screen,32,"Back","Return without confirming",Material.ARROW,()->details(p,kind,data,branch,page,row));show(p,screen);
  }
- private void act(Player p,String kind,String branch,int page,JsonObject row,String action){var input=new JsonObject();input.addProperty("action",action);input.addProperty("kind",kind);input.addProperty("definitionId",text(row,"id",""));input.addProperty("requestId",UUID.randomUUID().toString());input.addProperty("confirmed",true);if(action.equals("claim"))input.add("revision",row.get("revision"));request(p,input,result->{p.sendMessage(Component.text(action.equals("claim")?"Verified quest reward recorded.":"Mission accepted.",NamedTextColor.GREEN));if(action.equals("claim")&&text(row,"id","").equals("S1-H-02"))try{bridge.refreshKits(p);}catch(Exception unavailable){p.sendMessage("Your intact replacement remains queued for delivery.");}var role=roleScope.get(p.getUniqueId());if(action.equals("claim")&&role!=null&&kind.equals("pol")){var read=new JsonObject();read.addProperty("action","read");read.addProperty("kind","pol");read.addProperty("npcRole",role.key());request(p,read,data->roleThanks(p,data,role,row));return;}load(p,kind,branch,text(row,"id",""),page);});}
+ private void act(Player p,String kind,String branch,int page,JsonObject row,String action){act(p,kind,branch,page,row,action,true);}
+ private void act(Player p,String kind,String branch,int page,JsonObject row,String action,boolean reopen){var input=new JsonObject();input.addProperty("action",action);input.addProperty("kind",kind);input.addProperty("definitionId",text(row,"id",""));input.addProperty("requestId",UUID.randomUUID().toString());input.addProperty("confirmed",true);if(action.equals("claim"))input.add("revision",row.get("revision"));request(p,input,result->{p.sendMessage(Component.text(action.equals("claim")?"Verified quest reward recorded.":"Mission accepted.",NamedTextColor.GREEN));if(action.equals("claim")&&text(row,"id","").equals("S1-H-02"))try{bridge.refreshKits(p);}catch(Exception unavailable){p.sendMessage("Your intact replacement remains queued for delivery.");}if(!reopen)return;var role=roleScope.get(p.getUniqueId());if(action.equals("claim")&&role!=null&&kind.equals("pol")){var read=new JsonObject();read.addProperty("action","read");read.addProperty("kind","pol");read.addProperty("npcRole",role.key());request(p,read,data->roleThanks(p,data,role,row));return;}load(p,kind,branch,text(row,"id",""),page);});}
  @EventHandler public void click(InventoryClickEvent e){if(!(e.getView().getTopInventory().getHolder() instanceof Panel panel))return;e.setCancelled(true);if(!(e.getWhoClicked() instanceof Player p)||!panel.owner.equals(p.getUniqueId())||e.getClickedInventory()!=panel.inventory||e.getClick()!=ClickType.LEFT)return;var action=panel.actions.get(e.getRawSlot());if(action!=null&&panel.gate.claim(p.getUniqueId()))Bukkit.getScheduler().runTask(plugin,()->{if(p.isOnline()&&p.getOpenInventory().getTopInventory()==panel.inventory)action.run();});}
  @EventHandler public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Panel)e.setCancelled(true);}
  @EventHandler public void closed(InventoryCloseEvent e){if(e.getInventory().getHolder() instanceof Panel panel)panel.gate.expire();}
