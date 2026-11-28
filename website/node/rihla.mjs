@@ -42,7 +42,7 @@ export function createGameRihlaAPI(central,bank,settings={},deps={}){
   let input;
   try{
    const body=await request.text();
-   if(body.length>2048)return json({message:'Rihla request is too large.'},413);
+   if(body.length>4096)return json({message:'Rihla request is too large.'},413);
    input=JSON.parse(body);
   }catch{return json({message:'Invalid Rihla request.'},400);}
   if(!input||!validUuid(input.uuid))return json({message:'Invalid Rihla request.'},400);
@@ -51,8 +51,9 @@ export function createGameRihlaAPI(central,bank,settings={},deps={}){
    create:['action','uuid','amount','recipientUuid','quoteReference','requestId'],
    cancel:['action','uuid','number'],collect:['action','uuid','number'],
    cash_prepare:['action','uuid','server','requestId','direction','pieces'],
-   cash_settle:['action','uuid','server','requestId'],cash_lookup:['action','uuid','voucher'],
-   cash_redeem_bank:['action','uuid','server','requestId','voucher']
+   cash_settle:['action','uuid','server','requestId'],cash_prepare_abort:['action','uuid','server','requestId'],cash_lookup:['action','uuid','voucher'],
+   cash_redeem_bank:['action','uuid','server','requestId','voucher'],
+   cash_redeem_cash:['action','uuid','server','requestId','voucher','direction','pieces']
   };
   if(!Object.hasOwn(fields,input.action)||Object.keys(input).some(key=>!fields[input.action].includes(key)))
    return json({message:'Invalid Rihla request.'},400);

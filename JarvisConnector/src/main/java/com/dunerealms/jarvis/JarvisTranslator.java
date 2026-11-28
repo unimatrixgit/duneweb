@@ -67,9 +67,11 @@ public final class JarvisTranslator extends JavaPlugin implements Listener {
     }
 
     public JsonObject requestRihla(UUID player, JsonObject input) throws Exception {
-        if(input.has("uuid"))throw new IllegalArgumentException("Rihla identity is server-owned");
+        if(input.has("uuid")||input.has("server"))throw new IllegalArgumentException("Rihla identity and server are server-owned");
         var query=input.deepCopy();
         query.addProperty("uuid",player.toString());
+        String action=query.get("action").getAsString();
+        if(action.startsWith("cash_")&&!action.equals("cash_lookup"))query.addProperty("server",serverKey);
         return api.rihla(query);
     }
 

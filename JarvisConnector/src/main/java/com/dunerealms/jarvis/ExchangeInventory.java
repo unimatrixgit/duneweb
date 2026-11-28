@@ -88,8 +88,14 @@ final class ExchangeInventory {
   permit(player,permission,action,request);
   if(!server.equals(permission.get("server").getAsString()))throw new IllegalArgumentException("Rihla cash must be handled on the issuing server.");
   var plan=DunemarkCashCheckpoint.plan(player.getUniqueId(),request,kind,permission);
+  boolean abort=permission.has("abort")&&permission.get("abort").getAsBoolean();
+  String receiptKind=abort?kind+"-void":kind;
   atomic(player,c->{
-   if(previous(c,request,player.getUniqueId(),kind,plan.fingerprint())!=null)return null;
+   if(previous(c,request,player.getUniqueId(),receiptKind,plan.fingerprint())!=null)return null;
+   if(abort){
+    record(c,request,player.getUniqueId(),receiptKind,plan.fingerprint(),0);
+    return null;
+   }
    ItemStack[] storage=player.getInventory().getStorageContents();
    if(kind.equals("rihla-deposit")){
     for(var piece:plan.pieces()){

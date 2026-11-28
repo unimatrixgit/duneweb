@@ -14,7 +14,7 @@ export const RIHLA_CASH_SCHEMA=[
  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
  `CREATE TABLE IF NOT EXISTS ria_cash_redemptions(
   id CHAR(36) PRIMARY KEY,voucher VARCHAR(40) NOT NULL UNIQUE,owner_id CHAR(36) NOT NULL,player_uuid CHAR(36) NOT NULL,
-  amount_minor BIGINT NOT NULL,created_at BIGINT NOT NULL
+  amount_minor BIGINT NOT NULL,mode VARCHAR(8) NOT NULL,state VARCHAR(16) NOT NULL,created_at BIGINT NOT NULL
  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
 ];
 const values=Object.freeze({
@@ -30,7 +30,23 @@ const fail=message=>{throw Error(message);};
 const same=(row,actor,input)=>row.owner_id===actor.id&&row.player_uuid===input.uuid&&row.server===input.server;
 const permit=row=>({...summary(row),allowed:true,action:'prepare_rihla_'+row.direction,playerUuid:row.player_uuid,
  server:row.server,fingerprint:row.fingerprint,expiresAt:Number(row.expires_at),pieces:JSON.parse(row.pieces_json)});
+const validVoucher=value=>typeof value==='string'&&/^RIA-[A-F0-9]{32}$/.test(value);
 const known=id=>typeof id==='string'&&Object.hasOwn(values,id);
+
+export async function openRihlaCashReceiptReader(bank,nativePool,inventoryDatabaseUrl){
+ const url=new URL(inventoryDatabaseUrl);
+ const schema=url.pathname.slice(1);
+ if(url.protocol!=='mysql:'||!(/^[a-z][a-z0-9_]{2,63}$/).test(schema)||nativePool?.dialect!=='mysql')
+  fail('Rihla requires a shared transactional inventory database.');
+ const identity='SELECT @@hostname host,@@port port,@@server_id server_id';
+ const bankServer=await bank.first(identity),nativeServer=(await nativePool.query(identity)).rows[0];
+ if(!bankServer||!nativeServer||['host','port','server_id'].some(field=>String(bankServer[field])!==String(nativeServer[field])))
+  fail('Rihla inventory and bank are not on the same database server.');
+ const table=await bank.first('SELECT ENGINE engine FROM information_schema.TABLES WHERE TABLE_SCHEMA=? AND TABLE_NAME=?',
+  [schema,'dune_exchange_inventory_ops']);
+ if(table?.engine!=='InnoDB')fail('Rihla transactional inventory receipts are unavailable.');
+ return (tx,id)=>tx.first('SELECT actor_uuid,kind,fingerprint,listing_id,created_at FROM `'+schema+'`.dune_exchange_inventory_ops WHERE id=?',[id]);
+}
 
 export function createRihlaCashLedger(bank,{readReceipt,clock=Date.now}={}){
  if(typeof readReceipt!=='function')throw Error('An authoritative native inventory receipt reader is required.');
@@ -39,6 +55,8 @@ export function createRihlaCashLedger(bank,{readReceipt,clock=Date.now}={}){
   if(!['deposit','withdraw'].includes(input.direction)||!Array.isArray(input.pieces)||input.pieces.length<1||input.pieces.length>36)
    fail('Invalid cash request.');
   const deposit=input.direction==='deposit';
+  const voucherWithdrawal=input.action==='cash_redeem_cash';
+  if(voucherWithdrawal&&(deposit||!validVoucher(input.voucher)))fail('Invalid cash voucher.');
   let submitted;
   if(deposit){
    if(input.pieces.some(piece=>!piece||!validUuid(piece.serial)||!known(piece.denomination)))fail('Invalid cash serial.');
@@ -48,7 +66,7 @@ export function createRihlaCashLedger(bank,{readReceipt,clock=Date.now}={}){
    if(input.pieces.some(piece=>!known(piece)))fail('Invalid cash denomination.');
    submitted=[...input.pieces].sort();
   }
-  const terms=hash(JSON.stringify([input.direction,submitted]));
+  const terms=hash(JSON.stringify([input.direction,submitted,voucherWithdrawal?input.voucher:null]));
   return bank.transaction(async tx=>{
    await ensureRihlaAccount(tx,actor.id,{clock});
    const account=await tx.first('SELECT balance_minor,reserved_minor FROM ria_accounts WHERE owner_id=? FOR UPDATE',[actor.id]);
@@ -69,9 +87,19 @@ export function createRihlaCashLedger(bank,{readReceipt,clock=Date.now}={}){
      await tx.query("UPDATE ria_cash_pieces SET state='held',operation_id=? WHERE serial=?",[input.requestId,piece.serial]);
     }
    }else{
-    const reserved=BigInt(account.reserved_minor);
-    if(reserved<0n||BigInt(account.balance_minor)-reserved<minor)fail('Insufficient available Rihla balance.');
-    await tx.query('UPDATE ria_accounts SET reserved_minor=? WHERE owner_id=?',[String(reserved+minor),actor.id]);
+    if(voucherWithdrawal){
+     const voucher=await tx.first("SELECT amount_minor FROM ria_cash_operations WHERE voucher=? AND direction='deposit' AND state='committed' FOR UPDATE",
+      [input.voucher]);
+     const redeemed=await tx.first('SELECT id FROM ria_cash_redemptions WHERE id=? OR voucher=? FOR UPDATE',[input.requestId,input.voucher]);
+     if(!voucher||redeemed)fail('Cash voucher is unavailable.');
+     if(BigInt(voucher.amount_minor)!==minor)fail('Dunemark pieces must equal the voucher value.');
+     await tx.query("INSERT INTO ria_cash_redemptions(id,voucher,owner_id,player_uuid,amount_minor,mode,state,created_at) VALUES(?,?,?,?,?,'cash','prepared',?)",
+      [input.requestId,input.voucher,actor.id,input.uuid,String(minor),clock()]);
+    }else{
+     const reserved=BigInt(account.reserved_minor);
+     if(reserved<0n||BigInt(account.balance_minor)-reserved<minor)fail('Insufficient available Rihla balance.');
+     await tx.query('UPDATE ria_accounts SET reserved_minor=? WHERE owner_id=?',[String(reserved+minor),actor.id]);
+    }
     for(const piece of pieces)await tx.query("INSERT INTO ria_cash_pieces(serial,denomination,state,operation_id) VALUES(?,?,'pending',?)",
      [piece.serial,piece.denomination,input.requestId]);
    }
@@ -86,35 +114,55 @@ export function createRihlaCashLedger(bank,{readReceipt,clock=Date.now}={}){
   });
  }
 
+ async function prepareAbort(actor,input){
+  return bank.transaction(async tx=>{
+   const op=await tx.first('SELECT * FROM ria_cash_operations WHERE id=? FOR UPDATE',[input.requestId]);
+   if(!op||!same(op,actor,input))fail('Cash request unavailable.');
+   if(op.state!=='prepared')return summary(op);
+   const expires_at=clock()+60_000;
+   await tx.query('UPDATE ria_cash_operations SET expires_at=? WHERE id=?',[expires_at,op.id]);
+   return {...permit({...op,expires_at}),abort:true};
+  });
+ }
+
  async function settle(actor,input){
   return bank.transaction(async tx=>{
    const account=await tx.first('SELECT balance_minor,reserved_minor FROM ria_accounts WHERE owner_id=? FOR UPDATE',[actor.id]);
    const op=await tx.first('SELECT * FROM ria_cash_operations WHERE id=? FOR UPDATE',[input.requestId]);
    if(!op||!same(op,actor,input))fail('Cash request unavailable.');
-   if(op.state==='committed')return summary(op);
+   if(op.state==='committed'||op.state==='aborted')return summary(op);
    if(op.state!=='prepared')fail('Cash request cannot be settled.');
    const r=await readReceipt(tx,op.id);
-   if(!r||r.actor_uuid!==op.player_uuid||r.kind!==kind(op.direction)||r.fingerprint!==op.fingerprint||
-    String(r.listing_id)!==String(op.amount_minor)||Number(r.created_at)<Number(op.created_at)-5000||Number(r.created_at)>Number(op.expires_at))
+   const nativeKind=kind(op.direction),aborted=r?.kind===nativeKind+'-void';
+   if(!r||r.actor_uuid!==op.player_uuid||(!aborted&&r.kind!==nativeKind)||r.fingerprint!==op.fingerprint||
+    String(r.listing_id)!==(aborted?'0':String(op.amount_minor))||!Number.isSafeInteger(Number(r.created_at))||
+    Number(r.created_at)<Number(op.created_at)-5000||Number(r.created_at)>Number(op.expires_at))
     fail('An exact committed native cash receipt is required.');
    const deposit=op.direction==='deposit';
-   if(!deposit){
+   const redemption=deposit?null:await tx.first('SELECT * FROM ria_cash_redemptions WHERE id=? FOR UPDATE',[op.id]);
+   if(redemption){
+    if(redemption.mode!=='cash'||redemption.state!=='prepared'||redemption.owner_id!==actor.id||
+     redemption.player_uuid!==op.player_uuid||String(redemption.amount_minor)!==String(op.amount_minor))
+     fail('Cash voucher custody is inconsistent.');
+    await tx.query(aborted?'DELETE FROM ria_cash_redemptions WHERE id=?':"UPDATE ria_cash_redemptions SET state='redeemed' WHERE id=?",[op.id]);
+   }else if(!deposit){
     const amount=BigInt(op.amount_minor),reserved=BigInt(account?.reserved_minor??0),balance=BigInt(account?.balance_minor??0);
     if(reserved<amount||balance<reserved)fail('Cash withdrawal reservation is inconsistent.');
     await tx.query('UPDATE ria_accounts SET balance_minor=?,reserved_minor=? WHERE owner_id=?',
-     [String(balance-amount),String(reserved-amount),actor.id]);
+     [String(aborted?balance:balance-amount),String(reserved-amount),actor.id]);
    }
    const pieces=JSON.parse(op.pieces_json);
    const update=await tx.query('UPDATE ria_cash_pieces SET state=? WHERE operation_id=? AND state=?',
-    [deposit?'spent':'issued',op.id,deposit?'held':'pending']);
+    [deposit?(aborted?'issued':'spent'):(aborted?'void':'issued'),op.id,deposit?'held':'pending']);
    if(update.affectedRows!==pieces.length)fail('Cash serial custody is inconsistent.');
-   await tx.query("UPDATE ria_cash_operations SET state='committed' WHERE id=?",[op.id]);
-   return summary({...op,state:'committed'});
+   const state=aborted?'aborted':'committed';
+   await tx.query('UPDATE ria_cash_operations SET state=? WHERE id=?',[state,op.id]);
+   return summary({...op,state});
   });
  }
 
  async function voucher(actor,input){
-  if(typeof input.voucher!=='string'||!/^RIA-[A-F0-9]{32}$/.test(input.voucher))fail('Invalid cash voucher.');
+  if(!validVoucher(input.voucher))fail('Invalid cash voucher.');
   if(input.action==='cash_lookup'){
    const row=await bank.first(`SELECT o.amount_minor FROM ria_cash_operations o
     LEFT JOIN ria_cash_redemptions r ON r.voucher=o.voucher
@@ -130,13 +178,14 @@ export function createRihlaCashLedger(bank,{readReceipt,clock=Date.now}={}){
    if(!deposit)fail('Cash voucher is unavailable.');
    const previous=await tx.first('SELECT * FROM ria_cash_redemptions WHERE id=? OR voucher=? FOR UPDATE',[input.requestId,input.voucher]);
    if(previous){
-    if(previous.id!==input.requestId||previous.voucher!==input.voucher||previous.owner_id!==actor.id||previous.player_uuid!==input.uuid)
+    if(previous.id!==input.requestId||previous.voucher!==input.voucher||previous.owner_id!==actor.id||previous.player_uuid!==input.uuid||
+     previous.mode!=='bank'||previous.state!=='redeemed')
      fail('Cash voucher is unavailable.');
     return {ok:true,requestId:previous.id,state:'redeemed',amountMinor:String(previous.amount_minor)};
    }
    const amount=BigInt(deposit.amount_minor),balance=BigInt(account.balance_minor)+amount;
    if(amount<=0n||balance>9223372036854775807n)fail('Cash voucher cannot be credited safely.');
-   await tx.query('INSERT INTO ria_cash_redemptions(id,voucher,owner_id,player_uuid,amount_minor,created_at) VALUES(?,?,?,?,?,?)',
+   await tx.query("INSERT INTO ria_cash_redemptions(id,voucher,owner_id,player_uuid,amount_minor,mode,state,created_at) VALUES(?,?,?,?,?,'bank','redeemed',?)",
     [input.requestId,input.voucher,actor.id,input.uuid,String(amount),clock()]);
    await tx.query('UPDATE ria_accounts SET balance_minor=? WHERE owner_id=?',[String(balance),actor.id]);
    return {ok:true,requestId:input.requestId,state:'redeemed',amountMinor:String(amount)};
@@ -147,8 +196,9 @@ export function createRihlaCashLedger(bank,{readReceipt,clock=Date.now}={}){
   if(!validUuid(input.uuid))fail('Invalid native cash identity.');
   if(input.action==='cash_lookup')return voucher(actor,input);
   if(!validUuid(input.uuid)||!validUuid(input.requestId)||!NATIVE_SERVERS.includes(input.server))fail('Invalid native cash request.');
-  if(input.action==='cash_prepare')return prepare(actor,input);
+  if(input.action==='cash_prepare'||input.action==='cash_redeem_cash')return prepare(actor,input);
   if(input.action==='cash_settle')return settle(actor,input);
+  if(input.action==='cash_prepare_abort')return prepareAbort(actor,input);
   if(input.action==='cash_redeem_bank')return voucher(actor,input);
   return fail('Unknown native cash action.');
  };
