@@ -7,6 +7,25 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JarvisBackendTest {
+    @Test void starterEquipmentFollowsCurrentMissionEligibility() {
+        var row = new JsonObject();
+        row.addProperty("id", "S1-H-02");
+        row.addProperty("state", "locked");
+        assertFalse(JarvisBackend.starterEquipmentAvailable(row));
+
+        row.addProperty("state", "active");
+        assertTrue(JarvisBackend.starterEquipmentAvailable(row));
+
+        var requirements = new JsonObject();
+        requirements.addProperty("website", true);
+        row.add("executionRequirements", requirements);
+        assertFalse(JarvisBackend.starterEquipmentAvailable(row));
+
+        row.remove("executionRequirements");
+        row.addProperty("id", "OTHER");
+        assertFalse(JarvisBackend.starterEquipmentAvailable(row));
+    }
+
     @Test void purchaseUsesTheShownOpaqueIdPriceQuantityAndSameRequestReference() {
         var offer = new Backend.Listing("offer:018a", "Spice", Material.PAPER, "Guild", 12550, 16, null, true);
         UUID id = UUID.randomUUID();
