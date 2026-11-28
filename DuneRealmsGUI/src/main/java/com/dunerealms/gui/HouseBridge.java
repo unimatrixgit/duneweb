@@ -59,6 +59,9 @@ final class HouseBridge {
  void dispatchGuild(org.bukkit.entity.Player player,JsonObject ticket)throws Exception{call(translator.getClass().getMethod("dispatchGuild",org.bukkit.entity.Player.class,JsonObject.class),player,ticket);}
  void returnGuild(org.bukkit.entity.Player player)throws Exception{call(translator.getClass().getMethod("returnGuild",org.bukkit.entity.Player.class),player);}
  boolean worldOnline(String name) throws Exception { return Boolean.TRUE.equals(call(world, name)); }
+ JsonObject organisationBranding(UUID player,String kind,UUID id)throws Exception{
+  return (JsonObject)call(translator.getClass().getMethod("requestOrganisationBranding",UUID.class,String.class,UUID.class),player,kind,id);
+ }
  JsonObject organisations(UUID player)throws Exception{return (JsonObject)call(translator.getClass().getMethod("requestOrganisations",UUID.class),player);}
  JsonObject warMuster(UUID player,JsonObject input)throws Exception{return (JsonObject)call(translator.getClass().getMethod("requestWarMuster",UUID.class,JsonObject.class),player,input);}
  JsonObject warReport(UUID player)throws Exception{return (JsonObject)call(translator.getClass().getMethod("warReport",UUID.class),player);}

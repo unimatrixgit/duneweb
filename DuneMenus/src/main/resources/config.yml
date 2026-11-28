@@ -1,0 +1,12 @@
+bedrock:
+  forms: true          # Floodgate players get native forms built from the same menus
+
+fullscreen:
+  enabled: false       # true = use a registered FullscreenProvider service (see docs/FULLSCREEN.md)
+
+resource-pack:
+  logo-in-title: false # true = draw the DuneRealms logo glyph in every chest-menu title (needs the pack in /resourcepack)
+  font: "dunerealms:menu"
+
+rihla:
+  enabled: false      # Use after the central Rihla services are configured and verified.

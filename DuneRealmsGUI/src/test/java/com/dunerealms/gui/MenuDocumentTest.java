@@ -21,13 +21,13 @@ class MenuDocumentTest {
  @Test void warRosterUsesDirectOwnSlotActionsAndReadOnlyOpposingStatus(){
   var blue=new MenuDocument.Card(2,"Blue · Own",List.of("Your team","6 / 8","Province: arrakis · 1, 2"),"blue_banner",1,false,"");var red=new MenuDocument.Card(6,"Red · Opponent",List.of("Opposing team · read only","7 / 8"),"red_banner",1,false,"");var player=new MenuDocument.Card(19,"<Herald>",List.of(),"player_head",1,true,"");var empty=new MenuDocument.Card(20,"Empty slot 2",List.of(),"light_gray_stained_glass_pane",1,true,"");var launch=new MenuDocument.Card(51,"Launch War",List.of(),"clock",1,false,"");String html=MenuDocument.html("War Muster Room","8 vs 8","Leader",List.of(blue,red,player,empty,launch),-1,Path.of("."));assertTrue(html.contains("WAR MUSTER ROOM"));assertTrue(html.contains("data-slot=\"19\""));assertTrue(html.contains("data-slot=\"20\""));assertFalse(html.contains("data-slot=\"6\""));assertFalse(html.contains("data-slot=\"51\""));assertTrue(html.contains("&lt;Herald&gt;"));
  }
- @Test void sharedRoleplayScreensDistinguishDecisionsAndKeepExplicitSelection(){
+ @Test void decisionRowsOpenDetailsDirectly(){
   var row=new MenuDocument.Card(10,"Imperial passage",List.of("Current eligible decision"),"book",1,true,"");
   var journal=new MenuDocument.Card(49,"Website journal",List.of(),"map",1,true,"");
   String before=MenuDocument.html("NPC dashboard decision · Emperor","", "Player",List.of(row,journal),-1,Path.of("."));
-  assertTrue(before.contains("YOUR DECISIONS"));assertTrue(before.contains("data-pick=\"10\""));assertFalse(before.contains("data-slot=\"10\""));
-  String picked=MenuDocument.html("NPC dashboard decision · Emperor","", "Player",List.of(row,journal),10,Path.of("."));
-  assertTrue(picked.contains("data-slot=\"10\">SELECT DECISION"));
+  assertTrue(before.contains("YOUR DECISIONS"));
+  assertTrue(before.contains("data-slot=\"10\""));
+  assertFalse(before.contains("data-pick=\"10\""));
   assertTrue(MenuDocument.html("NPC next quest decision · Emperor","", "Player",List.of(journal),-1,Path.of(".")).contains("DECISION RECORDED"));
  }
 }

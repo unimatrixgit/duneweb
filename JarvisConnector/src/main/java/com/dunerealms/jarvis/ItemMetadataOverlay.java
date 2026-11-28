@@ -23,11 +23,12 @@ final class ItemMetadataOverlay implements Listener {
  private static final NamespacedKey HEADER=new NamespacedKey("dunerealms","metadata_lore_header");
  private final Plugin plugin;
  private final ItemMetadataPolicy policy;
+ private final boolean planetItemArtwork;
  private final Map<Material,ItemMetadataPolicy.Grade> nativeGrades=new EnumMap<>(Material.class);
  private final Map<Material,ItemMetadataPolicy.Grade> craftingGrades=new EnumMap<>(Material.class);
  private final Set<UUID> pending=new HashSet<>();
  ItemMetadataOverlay(Plugin plugin)throws IOException {
-  this.plugin=plugin;policy=new ItemMetadataPolicy(plugin.getResource("item-templates.json"));
+  this.plugin=plugin;planetItemArtwork=plugin.getConfig().getBoolean("central-pack.item-artwork",false);policy=new ItemMetadataPolicy(plugin.getResource("item-templates.json"));
   Bukkit.getPluginManager().registerEvents(this,plugin);
   for(Player p:Bukkit.getOnlinePlayers())later(p);
  }
@@ -78,6 +79,7 @@ final class ItemMetadataOverlay implements Listener {
    meta.displayName(Component.text("Melange Spice",NamedTextColor.GREEN).decoration(TextDecoration.ITALIC,false));
    meta.lore(List.of(Component.text("Harvested from the sands of Arrakis.",NamedTextColor.GRAY).decoration(TextDecoration.ITALIC,true)));
   }
+  if(engine==null&&legacy==null)PlanetItemArtwork.apply(item.getType(),meta,planetItemArtwork);
   var grade=engine==null?null:policy.template(engine,item.getType().name());
   if(grade==null&&"spice".equals(legacy))grade=policy.template("spice",item.getType().name());
   if(grade==null&&engine==null&&legacy==null)grade=policy.materialGrade(item.getType().name());
@@ -119,7 +121,23 @@ final class ItemMetadataOverlay implements Listener {
    if(cooking instanceof FurnaceRecipe||cooking instanceof SmokingRecipe||cooking instanceof BlastingRecipe||cooking instanceof CampfireRecipe){
     var result=cooking.getResult().clone();
     ItemOrigin.created(result);boolean resultChanged=stamp(result)||!result.equals(cooking.getResult());var input=cooking.getInputChoice();boolean inputChanged=false;
-    if(input instanceof RecipeChoice.ExactChoice exact){var choices=new ArrayList<ItemStack>();for(var choice:exact.getChoices()){var stamped=choice.clone();inputChanged|=stamp(stamped);choices.add(stamped);for(String homeworld:List.of("lobby","arrakis","caladan","giedi-prime","kaitain","sigma-draconis-iv")){var future=stamped.clone();var fm=future.getItemMeta();fm.getPersistentDataContainer().remove(ItemOrigin.WORLD);future.setItemMeta(fm);ItemOrigin.created(future,homeworld);stamp(future);if(!future.isSimilar(stamped)){choices.add(future);inputChanged=true;}}}if(inputChanged)input=new RecipeChoice.ExactChoice(choices);}
+    if(input instanceof RecipeChoice.ExactChoice exact){
+     var choices=new LinkedHashSet<ItemStack>();
+     for(var choice:exact.getChoices()){
+      var stamped=choice.clone();
+      inputChanged|=stamp(stamped);
+      choices.add(stamped);
+      var meta=stamped.getItemMeta();
+      if(meta!=null&&meta.getPersistentDataContainer().has(ItemOrigin.WORLD))continue;
+      for(String homeworld:PlanetItemArtwork.recipeOrigins()){
+       var variant=stamped.clone();
+       ItemOrigin.created(variant,homeworld);
+       stamp(variant);
+       inputChanged|=choices.add(variant);
+      }
+     }
+     if(inputChanged)input=new RecipeChoice.ExactChoice(new ArrayList<>(choices));
+    }
     if(resultChanged||inputChanged){replacement=copyCooking(cooking,result,input);changed=true;}
    }
    replacements.add(replacement);

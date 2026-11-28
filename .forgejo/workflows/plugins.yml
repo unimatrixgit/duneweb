@@ -8,6 +8,7 @@ on:
       - 'Dune*/**'
       - 'JarvisConnector/**'
       - 'gui-common/**'
+      - 'network/proxy/central-pack/**'
 
 jobs:
   plugins:
@@ -20,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           git init .
-          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$REPO_TOKEN" | base64 -w0)" fetch --depth=1 https://www.dunerealms.com/git/unimatrix/MC.git "$GITHUB_SHA"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$REPO_TOKEN" | base64 -w0)" fetch --depth=1 "https://www.dunerealms.com/git/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
       - uses: actions/setup-java@v4
         with:
@@ -34,6 +35,9 @@ jobs:
         run: |
           set -euo pipefail
           modules=(DuneEss DuneLobby DuneNPC DuneRealms-minecraft-only DuneRealmsGUI DuneTerrain JarvisConnector)
+          if [[ -f network/proxy/central-pack/build.gradle.kts ]]; then
+            modules+=(network/proxy/central-pack)
+          fi
           mkdir -p plugin-artifacts
           for module in "${modules[@]}"; do
             gradle --no-daemon -p "$module" test jar
@@ -50,4 +54,38 @@ jobs:
         with:
           name: DuneRealms-Plugins
           path: plugin-artifacts/
+          if-no-files-found: error
+
+      - name: Test and build the replacement DuneMenus plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon -p DuneMenus test jar
+          mkdir -p dunemenus-artifacts
+          cp DuneMenus/build/libs/DuneMenus.jar dunemenus-artifacts/
+          printf '%s\n' "$(git rev-parse HEAD)" > dunemenus-artifacts/SOURCE_COMMIT
+          (cd dunemenus-artifacts && sha256sum -- DuneMenus.jar SOURCE_COMMIT > SHA256SUMS)
+      - uses: actions/upload-artifact@v3
+        with:
+          name: ${{ github.repository == 'dev/MC' && 'DuneMenus-Development' || 'DuneMenus' }}
+          path: dunemenus-artifacts/
+          if-no-files-found: error
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build optional Paper 26.2 fullscreen provider
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon -p DuneFullscreenPaper test jar
+          mkdir -p fullscreen-artifacts
+          cp DuneFullscreenPaper/build/libs/DuneFullscreenPaper.jar fullscreen-artifacts/
+          printf '%s\n' "$(git rev-parse HEAD)" > fullscreen-artifacts/SOURCE_COMMIT
+          (cd fullscreen-artifacts && sha256sum -- DuneFullscreenPaper.jar SOURCE_COMMIT > SHA256SUMS)
+      - uses: actions/upload-artifact@v3
+        with:
+          name: DuneRealms-Fullscreen-Paper-Development
+          path: fullscreen-artifacts/
           if-no-files-found: error

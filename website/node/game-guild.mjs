@@ -1,7 +1,7 @@
 import {createBankTradePolicy} from './world-trade-governance.mjs';
 import {tradeWorld} from '../control-panel/public/world-trade-policy.mjs';
 import {createGuildSubsidies,verifyGuildSubsidy} from './guild-subsidy.mjs';
-import {currentGuildSurcharge,currentGuildDiscount} from './guild-tariff-policy.mjs';
+import {currentGuildSurcharge,currentGuildDiscount,standardGuildFare} from './guild-tariff-policy.mjs';
 import {createHash} from 'node:crypto';
 import {gameAuthorized,validUuid,json} from './game-link.mjs';
 import {boardingOpen} from './game-organisation-policy.mjs';
@@ -25,7 +25,7 @@ const fail=(message,status=409)=>{throw new BankError(message,status);};
 export function createGuildService(bank,{authority,resolve,allowArrakis=async()=>false,recordArrival=async()=>{},allowJourney=async()=>true,clock=Date.now,fareMinor=10000,surcharge=async()=>0,discount=async()=>0,allowSmuggling=null,smugglerFareMinor=fareMinor,prologueReady=async()=>true,subsidies=null}={}){
  if(!Number.isSafeInteger(fareMinor)||fareMinor<1||fareMinor>100000000||!Number.isSafeInteger(smugglerFareMinor)||smugglerFareMinor<1||smugglerFareMinor>100000000)throw Error('Invalid Guild fare');
  const payments=new PostbankPayments(bank,authority,{clock});
- async function quotedFare(user,store=bank,lock=false){const percent=await surcharge(clock()),reduction=await discount(user.faction,clock());if(!Number.isInteger(percent)||percent<0||percent>5||!Number.isInteger(reduction)||reduction<0||reduction>25)fail('The Guild tariff requires review.',503);const normal=Math.min(100000000,Math.max(1,Math.ceil(fareMinor*(100+percent)*(100-reduction)/10000))),offer=subsidies?await subsidies.quote(store,normal,reduction,lock):null;return {price:offer?.price??normal,offer};}
+ async function quotedFare(user,store=bank,lock=false){const percent=await surcharge(clock()),reduction=await discount(user.faction,clock());const normal=standardGuildFare(fareMinor,percent,reduction);if(normal===null)fail('The Guild tariff requires review.',503);const offer=subsidies?await subsidies.quote(store,normal,reduction,lock):null;return {price:offer?.price??normal,offer};}
  const view=r=>({requestId:r.id,destination:r.destination,state:r.state,fareMinor:Number(r.fare_minor),expiresAt:Number(r.expires_at)});
  const readyForTravel=async(user,uuid,store=bank)=>await prologueReady(user,uuid)||!!await store.first("SELECT id FROM pb_guild_passages WHERE actor_id=? AND minecraft_uuid=? AND state='arrived' LIMIT 1",[user.id,uuid]);
  const allowed=async(user,destination)=>!!routes[user?.faction]&&(destination===routes[user.faction]||destination==='arrakis'&&await allowArrakis(user.faction,user));

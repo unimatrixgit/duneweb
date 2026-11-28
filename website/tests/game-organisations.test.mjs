@@ -47,3 +47,20 @@ test('estate expansion uses the paid company entitlement, current deed, revision
   f.db.sqlite.exec("CREATE TRIGGER fail_expansion_audit BEFORE INSERT ON account_audit BEGIN SELECT RAISE(ABORT,'audit down');END;");await assert.rejects(service.execute({...input,requestId:randomUUID(),expectedRevision:2,direction:'west'}),/audit down/);assert.equal((await f.db.first('SELECT revision FROM site_claim_registry WHERE organisation_id=?',[id])).revision,2);
  }finally{f.db.close();}
 });
+
+test('organisation branding returns the saved company logo only to an authorised member',async()=>{
+ const f=await companyFixture();
+ try{
+  const id=await f.create(),owner=randomUUID(),outsider=randomUUID();
+  await f.db.query('UPDATE site_game_links SET minecraft_uuid=? WHERE user_id=?',[owner,f.people.Owner.id]);
+  const logo=Buffer.from('saved logo');
+  await f.db.query('INSERT INTO site_company_emblems(company_id,image_blob,version,updated_by,updated_at) VALUES(?,?,?,?,?)',[id,logo,1,f.people.Owner.id,1]);
+  const service=createGameOrganisations(f.db,f.keys,{normalizeLogo:async(bytes,options)=>{
+   assert.deepEqual(Buffer.from(bytes),logo);
+   assert.equal(options.png,true);
+   return Buffer.from('converted logo');
+  }});
+  assert.deepEqual(await service.branding({kind:'company',id,uuid:owner}),{ok:true,logoPng:Buffer.from('converted logo').toString('base64'),mentat:null});
+  await assert.rejects(service.branding({kind:'company',id,uuid:outsider}),/Link an active/);
+ }finally{f.db.close();}
+});

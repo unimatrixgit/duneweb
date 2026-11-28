@@ -5,8 +5,10 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {build,profiles,textureEntries,protectedTextures} from './build-planet-texture-packs.mjs';
+import {build,profiles,textureEntries,protectedTextures,zip} from './build-planet-texture-packs.mjs';
 import {sandPalettes} from './flat-sand.mjs';
+import {NOTE_SERIES,COIN_SERIES} from '../website/control-panel/public/cp-v2/dunemark-catalogue.mjs';
+import {centralPackEntries,mergePackAssets} from './build-central-resource-pack.mjs';
 
 function chunks(png,type){const found=[];for(let i=8;i<png.length;){const n=png.readUInt32BE(i);if(png.subarray(i+4,i+8).toString()===type)found.push(png.subarray(i+8,i+8+n));i+=12+n;}return Buffer.concat(found);}
 test('every sand palette has identical grain, darker spice, and zero shader relief',()=>{
@@ -61,4 +63,166 @@ test('release archives round-trip, rebuild identically, and match client downloa
    assert(fs.readFileSync(path.join(dir,'a','planet-textures.yml'),'utf8').includes(p.sha1));
   }
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('the central pack registers its planet block sprites without replacing existing atlas sources',()=>{
+ const atlasPath='assets/minecraft/atlases/blocks.json';
+ const baseSource={type:'single',resource:'dunerealms:gui/imperial_menu_atlas_v2'};
+ const base=new Map([
+  ['pack.mcmeta',Buffer.from(JSON.stringify({pack:{pack_format:64}}))],
+  [atlasPath,Buffer.from(JSON.stringify({sources:[baseSource]}))]
+ ]);
+ const entries=centralPackEntries(base);
+ const atlas=JSON.parse(entries.get(atlasPath));
+ assert.deepEqual(atlas.sources[0],baseSource);
+ const sprites=new Set(atlas.sources.map(source=>source.sprite??source.resource));
+ for(const [name,bytes] of entries){
+  if(!/^assets\/dr_[a-z]+\/models\/item\//.test(name))continue;
+  const texture=JSON.parse(bytes).textures.all;
+  if(!texture.startsWith('dr_'))continue;
+  assert(sprites.has(texture),'Missing atlas sprite '+texture);
+  assert(entries.has('assets/'+texture.replace(':','/textures/')+'.png'),'Missing texture file '+texture);
+ }
+ for(const planet of ['arrakis','caladan'])assert(sprites.has('dr_'+planet+':block/stone'));
+ const canonical=JSON.parse(entries.get('assets/dr_arrakis/items/stone.json'));
+ assert.equal(canonical.model.model,'dr_arrakis:item/stone');
+ const legacy=JSON.parse(entries.get('assets/dunerealms/models/item/planets/arrakis/stone.json'));
+ assert.equal(legacy.parent,canonical.model.model);
+ assert.deepEqual(centralPackEntries(entries).get(atlasPath),entries.get(atlasPath));
+});
+
+test('central generation refuses to overwrite a different item definition or model',()=>{
+ const metadata=Buffer.from(JSON.stringify({pack:{pack_format:64}}));
+ const generated=centralPackEntries(new Map([['pack.mcmeta',metadata]]));
+ for(const prefix of ['items','models/item']){
+  const file='assets/dunerealms/'+prefix+'/planets/arrakis/stone.json';
+  assert(generated.has(file));
+  assert.throws(()=>centralPackEntries(new Map([['pack.mcmeta',metadata],[file,Buffer.from('{}')]])),
+   error=>error.message==='Conflicting pack entry: '+file);
+ }
+});
+
+test('the central builder preserves compatible common runtime assets and leaves native overlays outside the base',()=>{
+ const inherited=[
+  'pack.mcmeta',
+  'assets/dunerealms/items/ecology/water_of_life.json',
+  'assets/dunerealms/models/item/ecology/jerboa_egg.json',
+  'assets/dunerealms/textures/entity/npc/chani.png',
+  'assets/dunerealms/particles/fixture.json',
+  'assets/dunerealms/sounds.json',
+  'assets/dunerealms/sounds/fixture.ogg'
+ ];
+ const base=new Map(inherited.map(name=>[name,Buffer.from(name==='pack.mcmeta'
+  ?JSON.stringify({pack:{pack_format:64}}):name)]));
+ const entries=centralPackEntries(base);
+ for(const name of inherited)assert.deepEqual(entries.get(name),base.get(name),name);
+ assert(!entries.has('assets/minecraft/textures/block/stone.png'));
+ assert(entries.has('assets/dr_arrakis/textures/block/stone.png'));
+});
+
+test('central generated licence text has identical ZIP bytes for Windows and LF inputs',()=>{
+ const inherited=Buffer.from('Production attribution\r\nKeep verbatim\r\n');
+ const base=new Map([
+  ['pack.mcmeta',Buffer.from(JSON.stringify({pack:{pack_format:64}}))],
+  ['CREDITS-Sand.txt',inherited],
+  ['LICENSE-Sand-Luanti.txt',inherited]
+ ]);
+ const names=['CREDITS-Sand.txt','LICENSE-Sand-Luanti.txt'];
+ const text='Copyright © 2026\nTerms remain intact.\n';
+ const fixture=eol=>()=>new Map(names.map(name=>[name,Buffer.from(text.replaceAll('\n',eol))]));
+ const windows=centralPackEntries(base,fixture('\r\n'));
+ const linux=centralPackEntries(base,fixture('\n'));
+ assert.deepEqual(zip(windows),zip(linux));
+ for(const name of names){
+  assert.deepEqual(windows.get(name),inherited);
+  assert.equal(windows.get('licenses/planet-materials/'+name).toString('utf8'),text);
+ }
+});
+
+test('source assets combine only recognized additive JSON and report every collision',()=>{
+ const lang='assets/dunerealms/lang/en_us.json';
+ const font='assets/dunerealms/font/menu.json';
+ const sounds='assets/dunerealms/sounds.json';
+ const atlas='assets/minecraft/atlases/blocks.json';
+ const texture='assets/dunerealms/textures/gui/logo.png';
+ const inputs=rows=>new Map(Object.entries(rows).map(([name,value])=>[name,Buffer.from(JSON.stringify(value))]));
+ const first=inputs({[lang]:{dune:'Dune'},[font]:{providers:[{type:'space'}]},[sounds]:{spice:{sounds:['dust']}},
+  [atlas]:{sources:[{type:'single'}]},[texture]:'pixels'});
+ const second=inputs({[lang]:{spice:'Spice'},[font]:{providers:[{type:'bitmap'}]},[sounds]:{menu:{sounds:['open']}},
+  [atlas]:{sources:[{type:'directory'}]}});
+ const merged=mergePackAssets(first,[second]);
+ assert.deepEqual(JSON.parse(merged.get(lang)),{dune:'Dune',spice:'Spice'});
+ assert.deepEqual(JSON.parse(merged.get(font)).providers,[{type:'space'},{type:'bitmap'}]);
+ assert.deepEqual(JSON.parse(merged.get(atlas)).sources,[{type:'single'},{type:'directory'}]);
+ assert.deepEqual(Object.keys(JSON.parse(merged.get(sounds))),['spice','menu']);
+ assert.throws(()=>mergePackAssets(first,[inputs({[lang]:{dune:'Again'},[texture]:'pixels'})]),
+  error=>error.message.includes(lang+'#dune')&&error.message.includes(texture));
+ assert.throws(()=>mergePackAssets(first,[inputs({'assets/dr_arrakis/../logo.png':'bad'})]),/Invalid resource asset path/);
+});
+
+test('the supplied DuneMenus logo glyph points to compact shared artwork',()=>{
+ const originalSource=new URL('../network/resource-pack/shared/',import.meta.url);
+ const fontFile='assets/dunerealms/font/menu.json';
+ const font=JSON.parse(fs.readFileSync(new URL(fontFile,originalSource)));
+ const provider=font.providers.find(entry=>entry.chars.includes('\ue000'));
+ assert.equal(provider.file,'dunerealms:gui/menu-logo.png');
+ assert(provider.ascent<=provider.height);
+ const image=fs.readFileSync(new URL('assets/dunerealms/textures/gui/menu-logo.png',originalSource));
+ assert.equal(image.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+ assert(image.readUInt32BE(16)<=96);
+ assert(image.readUInt32BE(20)<=36);
+ assert(image.length<16*1024);
+});
+
+test('identical imperial atlas artwork shares a texture while retaining both sprite registrations',()=>{
+ const atlasPaths=['assets/minecraft/atlases/blocks.json','assets/minecraft/atlases/items.json'];
+ const legacy='dunerealms:gui/imperial_menu_atlas_v2', canonical='dunerealms:gui/imperial-menu-atlas-v2';
+ const oldFile='assets/dunerealms/textures/gui/imperial_menu_atlas_v2.png';
+ const newFile='assets/dunerealms/textures/gui/imperial-menu-atlas-v2.png';
+ const source=Buffer.from(JSON.stringify({sources:[{type:'single',resource:legacy}]}));
+ const fixture=new Map([['pack.mcmeta',Buffer.from('{"pack":{"pack_format":64}}')],
+  [oldFile,Buffer.from('identical')],[newFile,Buffer.from('identical')],...atlasPaths.map(name=>[name,source])]);
+ const entries=centralPackEntries(fixture,()=>new Map());
+ assert(!entries.has(oldFile));
+ assert(entries.has(newFile));
+ for(const name of atlasPaths){
+  assert.deepEqual(JSON.parse(entries.get(name)).sources[0],{type:'single',resource:canonical,sprite:legacy});
+ }
+ const different=new Map(fixture);
+ different.set(oldFile,Buffer.from('different'));
+ assert(centralPackEntries(different,()=>new Map()).has(oldFile));
+ const direct=new Map(fixture);
+ direct.set('assets/dunerealms/font/direct.json',Buffer.from(JSON.stringify({providers:[{file:legacy+'.png'}]})));
+ assert(centralPackEntries(direct,()=>new Map()).has(oldFile));
+});
+
+test('new JSON assets generate identical ZIP bytes across checkout line endings',()=>{
+ const font='assets/dunerealms/font/menu.json';
+ const inherited='assets/dunerealms/font/production.json';
+ const texture='assets/dunerealms/textures/item/coin.png';
+ const base=new Map([[inherited,Buffer.from('{\r\n  "providers": []\r\n}\r\n')]]);
+ const png=Buffer.from([137,80,78,71,13,10]);
+ const source=eol=>new Map([[font,Buffer.from(['{','  "providers": []','}', ''].join(eol))],[texture,png]]);
+ const windows=mergePackAssets(base,[source('\r\n')]);
+ const linux=mergePackAssets(base,[source('\n')]);
+ assert.deepEqual(zip(windows),zip(linux));
+ assert.deepEqual(windows.get(inherited),base.get(inherited));
+ assert.deepEqual(windows.get(texture),png);
+});
+
+test('every official Dunemark piece has a complete central-pack model and texture',()=>{
+ const root=new URL('../network/resource-pack/shared/assets/dunerealms/',import.meta.url);
+ const ids=[...NOTE_SERIES.map(([value])=>'note_'+value),...COIN_SERIES.map(([id])=>'coin_'+id.replaceAll('-','_')),
+  'note_0_leto','note_0_house'];
+ assert.equal(ids.length,21);
+ for(const id of ids){
+  const definition=JSON.parse(fs.readFileSync(new URL('items/currency/'+id+'.json',root)));
+  assert.equal(definition.model.model,'dunerealms:item/currency/'+id);
+  const model=JSON.parse(fs.readFileSync(new URL('models/item/currency/'+id+'.json',root)));
+  assert.equal(model.textures.layer0,'dunerealms:item/currency/'+id);
+  const png=fs.readFileSync(new URL('textures/item/currency/'+id+'.png',root));
+  assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.equal(png.readUInt32BE(16),64);
+  assert.equal(png.readUInt32BE(20),64);
+ }
 });

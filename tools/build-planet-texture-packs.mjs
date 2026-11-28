@@ -17,11 +17,12 @@ const table=Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=(n&1)?0xedb883
 const crc32=bytes=>{let n=0xffffffff;for(const b of bytes)n=table[(n^b)&255]^(n>>>8);return (n^0xffffffff)>>>0;};
 const digest=(algorithm,bytes)=>createHash(algorithm).update(bytes).digest('hex');
 
-export function zip(entries){
+export function zip(entries,onEntry){
  const locals=[],directory=[];let offset=0;
  for(const [name,data] of [...entries].sort(([a],[b])=>a<b?-1:a>b?1:0)){
   if(!/^[a-zA-Z0-9_./-]+$/.test(name)||name.startsWith('/')||name.split('/').includes('..'))throw Error('Unsafe ZIP path');
   const key=Buffer.from(name),body=deflateRawSync(data,{level:9}),crc=crc32(data);
+  onEntry?.(name,body.length);
   const local=Buffer.alloc(30);local.writeUInt32LE(0x04034b50);local.writeUInt16LE(20,4);local.writeUInt16LE(8,8);local.writeUInt16LE(0x5d77,12);local.writeUInt32LE(crc,14);local.writeUInt32LE(body.length,18);local.writeUInt32LE(data.length,22);local.writeUInt16LE(key.length,26);
   locals.push(local,key,body);
   const central=Buffer.alloc(46);central.writeUInt32LE(0x02014b50);central.writeUInt16LE(20,4);central.writeUInt16LE(20,6);central.writeUInt16LE(8,10);central.writeUInt16LE(0x5d77,14);central.writeUInt32LE(crc,16);central.writeUInt32LE(body.length,20);central.writeUInt32LE(data.length,24);central.writeUInt16LE(key.length,28);central.writeUInt32LE(offset,42);directory.push(central,key);
