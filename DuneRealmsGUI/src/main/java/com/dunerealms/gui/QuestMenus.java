@@ -293,8 +293,37 @@ final class QuestMenus implements Listener {
    if(current<last)put(screen,53,"Next page","More decisions",Material.ARROW,()->openDecisions(p,current+1));
    put(screen,48,"Back","Mission journal",Material.ARROW,()->open(p));
    put(screen,49,"Website","Decision definitions and history",Material.MAP,()->decisionWebsite(p));
-   show(p,screen);
+   if(!showDevelopmentDecisions(p,screen))show(p,screen);
   },true);
+ }
+ private boolean showDevelopmentDecisions(Player player,Panel screen){
+  if(!plugin.getConfig().getStringList("development.fullscreen-decisions-viewers")
+      .contains(player.getUniqueId().toString())||BedrockForms.isBedrock(player))return false;
+  var transport=Bukkit.getServicesManager().load(DecisionsViewTransport.class);
+  if(transport==null)return false;
+  var cards=MCGUIMenus.cards(screen.inventory,screen.actions).stream()
+      .map(card->new DecisionsViewTransport.Card(card.slot(),card.title(),card.lore(),card.action()))
+      .toList();
+  var document=new DecisionsViewTransport.Document(screen.title,screen.description,cards);
+  Map<Integer,Runnable> visibleActions=new HashMap<>();
+  for(var card:cards)if(card.actionable())visibleActions.put(card.slot(),screen.actions.get(card.slot()));
+  var callbacks=Map.copyOf(visibleActions);
+  var world=player.getWorld().getUID();
+  try{
+   if(!transport.open(player,document,slot->{
+    if(!Bukkit.isPrimaryThread())return;
+    if(!player.isOnline()||!world.equals(player.getWorld().getUID())){screen.gate.expire();return;}
+    var action=screen.gate.claimAction(player.getUniqueId(),callbacks.get(slot));
+    screen.gate.expire();
+    if(action!=null)action.run();
+   },screen.gate::expire))return false;
+  }catch(RuntimeException failure){
+   plugin.getLogger().warning("Development Decisions view unavailable: "+failure.getClass().getSimpleName());
+   return false;
+  }
+  player.closeInventory();
+  screen.gate.markFormVisible(world);
+  return true;
  }
  private void decisionWebsite(Player p){decisionWebsite(p,null);}
  private void decisionWebsite(Player p,String decision){p.closeInventory();String url="https://clans.dunerealms.com/#quests/quests?xp=pol&view=decisions";if(decision!=null&&decision.matches("[A-Z0-9-]{1,32}"))url+="&decision="+decision;p.sendMessage(Component.text("Review POL decisions on the website →",NamedTextColor.GOLD).clickEvent(ClickEvent.openUrl(url)));}

@@ -71,6 +71,16 @@ final class MCGUIMenus implements AutoCloseable, Listener {
   if(framework==null||!engine.isEnabled()||!p.isOnline()||BedrockForms.isBedrock(p))return false;
   if(!p.getWorld().getName().equals("guild_lobby")&&!gameplayReady.contains(p.getUniqueId()))return false;
   try{if(!Boolean.TRUE.equals(hasPack.invoke(framework,p))){if(p.getWorld().getName().equals("guild_lobby")){sendPack(p);p.sendMessage("Loading the lobby menu artwork. Reopen your menu after loading.");}else return false;return true;}}catch(Exception e){p.sendMessage("The new menu is temporarily unavailable. Please retry /menu.");return true;}
+  List<MenuDocument.Card> cards=cards(inventory,actions);
+  GuiSession gate=suppliedGate==null?new GuiSession(p.getUniqueId()):suppliedGate;
+  Session old=sessions.remove(p.getUniqueId());if(old!=null)old.finish();
+  try{
+   Map<Integer,Runnable> callbacks=new HashMap<>(actions);callbacks.values().removeIf(Objects::isNull);
+   Session s=new Session(p,title,description,cards,Map.copyOf(callbacks),gate,branding);sessions.put(p.getUniqueId(),s);p.closeInventory();s.schedule();
+   Bukkit.getScheduler().runTaskLater(plugin,()->{if(sessions.get(p.getUniqueId())==s){s.finish();sessions.remove(p.getUniqueId());}},2400L);return true;
+  }catch(Exception failure){gate.expire();plugin.getLogger().warning("MC GUI menu unavailable: "+failure.getClass().getSimpleName());p.sendMessage("This menu is temporarily unavailable. Reopen your Imperial Codex.");return true;}
+ }
+ static List<MenuDocument.Card> cards(Inventory inventory,Map<Integer,Runnable> actions){
   List<MenuDocument.Card> cards=new ArrayList<>();Set<Runnable> aliases=Collections.newSetFromMap(new IdentityHashMap<>());Set<String> decorations=new HashSet<>(),transparent=new HashSet<>();
   var plain=PlainTextComponentSerializer.plainText();
   for(int slot=0;slot<inventory.getSize();slot++){
@@ -83,13 +93,7 @@ final class MCGUIMenus implements AutoCloseable, Listener {
    if(meta!=null)for(var key:meta.getPersistentDataContainer().getKeys())if(key.getKey().equals("quality")){String value=meta.getPersistentDataContainer().get(key,org.bukkit.persistence.PersistentDataType.STRING);if(value!=null)quality=value;}
    cards.add(new MenuDocument.Card(slot,name,lore,material,item.getAmount(),action!=null,quality));
   }
-  GuiSession gate=suppliedGate==null?new GuiSession(p.getUniqueId()):suppliedGate;
-  Session old=sessions.remove(p.getUniqueId());if(old!=null)old.finish();
-  try{
-   Map<Integer,Runnable> callbacks=new HashMap<>(actions);callbacks.values().removeIf(Objects::isNull);
-   Session s=new Session(p,title,description,cards,Map.copyOf(callbacks),gate,branding);sessions.put(p.getUniqueId(),s);p.closeInventory();s.schedule();
-   Bukkit.getScheduler().runTaskLater(plugin,()->{if(sessions.get(p.getUniqueId())==s){s.finish();sessions.remove(p.getUniqueId());}},2400L);return true;
-  }catch(Exception failure){gate.expire();plugin.getLogger().warning("MC GUI menu unavailable: "+failure.getClass().getSimpleName());p.sendMessage("This menu is temporarily unavailable. Reopen your Imperial Codex.");return true;}
+  return List.copyOf(cards);
  }
  private final class Session implements InvocationHandler {
   final Player player;final UUID world;final String title,description;final List<MenuDocument.Card> cards;final Map<Integer,Runnable> actions;final GuiSession gate;final Object canvas;final MenuDocument.Branding branding;
