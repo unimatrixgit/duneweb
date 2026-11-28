@@ -14,6 +14,11 @@ if(new Set(cubeItems).size!==cubeItems.length||cubeItems.some(item=>!/^[a-z0-9_]
 const json=value=>Buffer.from(JSON.stringify(value));
 const hash=(algorithm,bytes)=>createHash(algorithm).update(bytes).digest('hex');
 
+function addEntry(entries,name,bytes){
+ if(entries.has(name)&&!entries.get(name).equals(bytes))throw Error('Conflicting pack entry: '+name);
+ entries.set(name,bytes);
+}
+
 export function centralPackEntries(base){
  const merged=new Map(base);
  if(!merged.has('pack.mcmeta'))throw Error('The base must be an extracted network resource pack');
@@ -29,8 +34,7 @@ export function centralPackEntries(base){
    const target=name.startsWith(texturePrefix)
     ?packPrefix+planet+'/'+name.slice(texturePrefix.length)
     :'licenses/planet-materials/'+name;
-   if(merged.has(target)&&!merged.get(target).equals(bytes))throw Error('Conflicting pack entry: '+target);
-   merged.set(target,bytes);
+   addEntry(merged,target,bytes);
   }
   for(const material of cubeItems){
    const id=planet+'/'+material;
@@ -43,8 +47,8 @@ export function centralPackEntries(base){
      sprites.set(texture,texture);
     }
    }
-   merged.set('assets/dunerealms/items/planets/'+id+'.json',json({model:{type:'minecraft:model',model:'dunerealms:item/planets/'+id}}));
-   merged.set('assets/dunerealms/models/item/planets/'+id+'.json',json({
+   addEntry(merged,'assets/dunerealms/items/planets/'+id+'.json',json({model:{type:'minecraft:model',model:'dunerealms:item/planets/'+id}}));
+   addEntry(merged,'assets/dunerealms/models/item/planets/'+id+'.json',json({
     parent:'minecraft:block/cube_all',textures:{all:texture}
    }));
   }

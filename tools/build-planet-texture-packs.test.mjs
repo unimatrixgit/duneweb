@@ -85,3 +85,14 @@ test('the central pack registers its planet block sprites without replacing exis
  for(const planet of ['arrakis','caladan'])assert(sprites.has('dunerealms:planets/'+planet+'/block/stone'));
  assert.deepEqual(centralPackEntries(entries).get(atlasPath),entries.get(atlasPath));
 });
+
+test('central generation refuses to overwrite a different item definition or model',()=>{
+ const metadata=Buffer.from(JSON.stringify({pack:{pack_format:64}}));
+ const generated=centralPackEntries(new Map([['pack.mcmeta',metadata]]));
+ for(const prefix of ['items','models/item']){
+  const file='assets/dunerealms/'+prefix+'/planets/arrakis/stone.json';
+  assert(generated.has(file));
+  assert.throws(()=>centralPackEntries(new Map([['pack.mcmeta',metadata],[file,Buffer.from('{}')]])),
+   error=>error.message==='Conflicting pack entry: '+file);
+ }
+});
