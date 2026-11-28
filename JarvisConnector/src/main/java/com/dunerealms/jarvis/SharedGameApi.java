@@ -22,6 +22,7 @@ final class SharedGameApi implements AutoCloseable {
   JsonObject legacy=data.deepCopy();legacy.remove("itemGifts");return post("/internal/game/kit-grants",legacy,1048576);
  }
  JsonObject redeemItem(JsonObject data)throws Exception{return post("/internal/game/item-redeem",data,16384,true);}
+ JsonObject rihla(JsonObject data)throws Exception{return post("/internal/game/rihla",data);}
  JsonObject guild(JsonObject data)throws Exception{return post("/internal/game/guild",data);}
  JsonObject home(JsonObject data)throws Exception{return post("/internal/game/home",data,16384,true);}
  JsonObject warMuster(JsonObject data)throws Exception{return post("/internal/game/war-muster",data,2000000,true);}
