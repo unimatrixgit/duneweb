@@ -294,6 +294,24 @@ final class JarvisBackend implements Backend, Listener {
         return Long.parseLong(text(data,key));
     }
 
+    @Override public List<ItemStack> loreArchive() {
+        return List.of(
+            loreSample("MENU", Material.COMPASS, "Imperial Codex", Map.of("Service","DuneRealms")),
+            loreSample("EQUIPMENT", Material.IRON_SWORD, "Equipment", Map.of("Grade","From the issued equipment key")),
+            loreSample("KIT", Material.CHEST, "Equipment seal", Map.of("Contents","From the registered kit")),
+            loreSample("COMPONENT", Material.AMETHYST_SHARD, "Crafting component", Map.of("Recipe","From the crafting definition")),
+            loreSample("TICKET", Material.PAPER, "Guild passage", Map.of("Route","From the issued passage")),
+            loreSample("CASH", Material.GOLD_NUGGET, "Dunemark", Map.of("Value","From the verified cash denomination")),
+            loreSample("RIHLA", Material.WRITABLE_BOOK, "Rihla transfer", Map.of("Amount","From the private transfer record")),
+            loreSample("DEED", Material.MAP, "Registered deed", Map.of("Holder","From current deed authority")),
+            loreSample("QUEST", Material.BOOK, "Mission instrument", Map.of("Progress","From verified events"))
+        );
+    }
+
+    private ItemStack loreSample(String kind, Material material, String name, Map<String,String> facts) {
+        return jarvis.formatItemLore(new ItemStack(material),kind,name,"Design preview. Not a redeemable instrument.",facts,null,null);
+    }
+
     @Override public Result claimCodex(Player player) {
         var inventory=player.getInventory();
         for(var item:inventory.getContents()){

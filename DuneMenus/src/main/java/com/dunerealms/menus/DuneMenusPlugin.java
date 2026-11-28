@@ -16,7 +16,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
     static final List<String> IDS = List.of("hub", "travel", "exchange", "clan", "company", "missions",
-            "spice", "war", "mentat", "politics", "house", "equipment", "bank", "atm", "withdraw");
+            "spice", "war", "mentat", "lore", "politics", "house", "equipment", "bank", "atm", "withdraw");
     private static final String PACK_CONTROL = "dunerealms:pack_control";
     private Backend backend;
     private final Map<Player, String> loadedPacks = new HashMap<>();
@@ -100,6 +100,7 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
             case "spice" -> new SpiceMenu(this, p, parent);
             case "war" -> new WarMenu(this, p, parent);
             case "politics" -> new PoliticsMenu(this, p, parent);
+            case "lore" -> new LoreArchiveMenu(this, p, parent);
             case "mentat" -> new MentatMenu(this, p, parent);
             case "house" -> new HouseMenu(this, p, parent);
             case "equipment" -> new EquipmentMenu(this, p, parent);
