@@ -31,8 +31,9 @@ commands:
     description: Open your key-linked clan panel
   company:
     description: Open your key-linked company panel
-  polgui:
-    description: Open your current political office panel
+  politics:
+    aliases: [polgui]
+    description: Open your political office or run an office operation
   guildtravel:
     description: Book or cancel twenty-minute Imperial passage to your House world
   drscoreboard:

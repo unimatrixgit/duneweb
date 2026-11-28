@@ -34,25 +34,19 @@ final class SpiceMenus implements Listener {
  void open(Player p){open(p,null);}
  void open(Player p,String selected){
   if(!arrakis(p)){p.sendMessage("Spice buyers are available on Arrakis only.");return;}
-  var panel=new Panel(p);int guildCount;
-  try{guildCount=bridge.spiceCount(p,"guild");}catch(Exception e){p.sendMessage("Spice inventory unavailable.");return;}
+  var panel=new Panel(p);int guildCount,smugglerCount;
+  try{guildCount=bridge.spiceCount(p,"guild");smugglerCount=bridge.spiceCount(p,"smuggler");}catch(Exception e){p.sendMessage("Spice inventory unavailable.");return;}
   put(panel,4,Material.ORANGE_DYE,"Melange Spice",guildCount+" raw-spice units (1 block = 9)\nP&O pays your personal bank account",null,null);
-  put(panel,11,Material.PLAYER_HEAD,"Spacing Guild · Navigator","Sell eligible guild spice at the current authorised rate\nReview your sale",()->review(p,"guild"),"spice_guild");
-  put(panel,15,Material.PLAYER_HEAD,"Smuggler · Esmar Tuek","Contraband spice only\nAn active Smuggler quest is required and checked at sale",()->review(p,"smuggler"),"spice_smuggler");
+  put(panel,11,Material.PLAYER_HEAD,"Sell "+guildCount+" to the Guild","Sell eligible spice at the current authorised rate",()->sellAll(p,"guild",guildCount),"spice_guild");
+  put(panel,15,Material.PLAYER_HEAD,"Sell "+smugglerCount+" to Esmar Tuek","Contraband only · Requires an active Smuggler quest",()->sellAll(p,"smuggler",smugglerCount),"spice_smuggler");
   put(panel,26,Material.GOLD_INGOT,"Collect pending payments","Retry committed P&O spice payments",()->recover(p),null);
   put(panel,22,Material.ARROW,"Back","Imperial Codex",()->back.accept(p),null);show(p,panel);
- }
- private void review(Player p,String channel){
-  if(!arrakis(p))return;int count;try{count=bridge.spiceCount(p,channel);}catch(Exception e){p.sendMessage("Spice inventory unavailable.");return;}
-  if(count==0){p.sendMessage("You have no matching spice for this buyer.");return;}var panel=new Panel(p);
-  put(panel,13,Material.ORANGE_DYE,"Sell "+count+" spice",(channel.equals("guild")?"Spacing Guild":"Esmar Tuek")+"\nCurrent authorised price and Trust levy applied at confirmation.\nP&O pays your personal bank account.",null,null);
-  put(panel,11,Material.ARROW,"Back","Choose buyer",()->open(p),null);put(panel,15,Material.EMERALD,"Confirm sale","Sell all "+count+" eligible spice",()->sellAll(p,channel,count),null);show(p,panel);
  }
  void sellAll(Player p,String channel){sellAll(p,channel,null);}
  private void sellAll(Player p,String channel,Integer expectedCount){
   if(!Set.of("guild","smuggler").contains(channel)){p.sendMessage("/sellall [guild|smuggler]");return;}if(!arrakis(p)){p.sendMessage("Spice buyers are available on Arrakis only.");return;}
   int count;try{count=bridge.spiceCount(p,channel);}catch(Exception e){p.sendMessage("Spice inventory unavailable.");return;}
-  if(expectedCount!=null&&count!=expectedCount){p.sendMessage("Your spice inventory changed. Review the sale again.");review(p,channel);return;}
+  if(expectedCount!=null&&count!=expectedCount){p.sendMessage("Your spice inventory changed. Choose a buyer again.");open(p);return;}
   sell(p,channel,count);
  }
  private void sell(Player p,String channel,int count){if(count<1){p.sendMessage("You have no matching spice for this buyer.");return;}p.closeInventory();var q=action("prepare");UUID request=UUID.randomUUID();q.addProperty("requestId",request.toString());q.addProperty("channel",channel);q.addProperty("amount",count);q.addProperty("confirmed",true);

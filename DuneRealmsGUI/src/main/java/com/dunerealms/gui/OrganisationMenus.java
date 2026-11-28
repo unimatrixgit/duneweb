@@ -33,6 +33,58 @@ final class OrganisationMenus implements Listener {
    Bukkit.getScheduler().runTask(plugin,()->{busy.remove(p.getUniqueId());if(!p.isOnline())return;if(result==null){p.sendMessage("Your organisation keys are temporarily unavailable. Please reopen the menu.");return;}if(kind==null)start(p,result);else choose(p,result,kind);});
   });
  }
+ void command(Player player,String kind,String[] args){
+  if(args.length==0){open(player,kind);return;}
+  String action=args[0].toLowerCase(Locale.ROOT);
+  if(!Set.of("list","members","motd","home","sethome","claim","expand").contains(action)||
+    args.length>(action.equals("expand")?3:action.equals("list")?1:2)||
+    action.equals("expand")&&(args.length<2||!Set.of("north","east","south","west","all").contains(args[1].toLowerCase(Locale.ROOT)))){
+   player.sendMessage("Use list, members, motd, home, sethome, claim, or expand <direction>. Add the organisation ID when you belong to several.");
+   return;
+  }
+  if(!busy.add(player.getUniqueId()))return;
+  UUID world=player.getWorld().getUID();
+  Bukkit.getScheduler().runTaskAsynchronously(plugin,()->{
+   JsonObject data=null;
+   try{data=bridge.organisations(player.getUniqueId());}catch(Exception ignored){}
+   JsonObject result=data;
+   if(!plugin.isEnabled())return;
+   Bukkit.getScheduler().runTask(plugin,()->{
+    busy.remove(player.getUniqueId());
+    if(!player.isOnline()||!world.equals(player.getWorld().getUID()))return;
+    if(result==null){player.sendMessage("Your organisation keys are temporarily unavailable.");return;}
+    var rows=result.getAsJsonArray(kind);
+    if(action.equals("list")){
+     if(rows.isEmpty())player.sendMessage("You have no current organisations in this section.");
+     for(var value:rows){var row=value.getAsJsonObject();player.sendMessage(name(row)+" · "+row.get("id").getAsString());}
+     return;
+    }
+    int idIndex=action.equals("expand")?2:1;
+    JsonObject row=null;
+    if(args.length>idIndex){
+     for(var value:rows){var candidate=value.getAsJsonObject();if(candidate.get("id").getAsString().equalsIgnoreCase(args[idIndex])){row=candidate;break;}}
+    }else if(rows.size()==1)row=rows.get(0).getAsJsonObject();
+    if(row==null){player.sendMessage("Use the list command to get an organisation ID.");return;}
+    switch(action){
+     case "members"->{
+      if(row.has("members"))for(var value:row.getAsJsonArray("members")){
+       var member=value.getAsJsonObject();player.sendMessage(member.get("name").getAsString()+" · "+member.get("role").getAsString());
+      }
+     }
+     case "motd"->player.sendMessage(row.has("motd")?row.get("motd").getAsString():"No message has been published.");
+     case "claim"->player.sendMessage("Claimed chunks: "+(row.has("usedChunks")?row.get("usedChunks").getAsString():"Unavailable"));
+     case "home"->perform(player,kind,row,"travel-home",null,false);
+     case "sethome","expand"->{
+      if(!row.get("canManage").getAsBoolean()||!row.has("claimRevision")||row.get("claimRevision").isJsonNull()){
+       player.sendMessage("A current management deed and claim revision are required.");return;
+      }
+      boolean expand=action.equals("expand");
+      perform(player,kind,row,expand?"expand-claim":"set-home",expand?args[1].toLowerCase(Locale.ROOT):null,false);
+     }
+    }
+   });
+  });
+ }
  void openHomeNpc(Player p,String kind,String id){
   if(!Set.of("clans","companies").contains(kind)||!busy.add(p.getUniqueId()))return;UUID world=p.getWorld().getUID();
   Bukkit.getScheduler().runTaskAsynchronously(plugin,()->{JsonObject data=null;try{data=bridge.organisations(p.getUniqueId());}catch(Exception ignored){}JsonObject result=data;if(!plugin.isEnabled())return;
@@ -62,7 +114,7 @@ final class OrganisationMenus implements Listener {
   put(panel,31,"Manage claims",row.has("usedChunks")?row.get("usedChunks").getAsInt()+" / "+(row.has("claimCapacity")&&!row.get("claimCapacity").isJsonNull()?row.get("claimCapacity").getAsInt():"?")+" chunks · Expand your estate":"View estate and unlocked claim capacity",Material.MAP,()->claims(p,data,kind,row));
   var claimIcon=new ItemStack(Material.MAP);var claimMeta=claimIcon.getItemMeta();claimMeta.displayName(Component.text("Manage claims",NamedTextColor.GOLD));claimMeta.lore(List.of(Component.text("North · East · South · West · All",NamedTextColor.GRAY)));claimIcon.setItemMeta(claimMeta);panel.inventory.setItem(31,claimIcon);
   put(panel,4,title,"Role: "+role+"\nMembers: "+count+"\nHome Block: "+homeText+"",company?Material.CYAN_BANNER:Material.GREEN_BANNER,()->organisation(p,data,kind,row));
-  put(panel,19,"Set Home Block",manage?"Register your current planet position\nExisting deed and claim revision are rechecked":"Current organisation management required",manage?Material.GOLD_BLOCK:Material.GRAY_DYE,()->{if(manage)confirmHome(p,data,kind,row);else{p.sendMessage("Current organisation management is required.");organisation(p,data,kind,row);}});
+  put(panel,19,"Set Home Block",manage?"Register your current planet position\nExisting deed and claim revision are rechecked":"Current organisation management required",manage?Material.GOLD_BLOCK:Material.GRAY_DYE,()->{if(manage)perform(p,kind,row,"set-home",null);else{p.sendMessage("Current organisation management is required.");organisation(p,data,kind,row);}});
   put(panel,22,"Travel Home",home==null?"Unavailable · no registered game Home Block":"Registered game Home Block\nBoarding :00–:05, :20–:25, :40–:45\nOrganisation passage · no fare charged",home==null?Material.GRAY_DYE:Material.ENDER_PEARL,()->{if(home!=null)perform(p,kind,row,"travel-home",null);else organisation(p,data,kind,row);});
   put(panel,25,"Members","View current key-linked roster",Material.PLAYER_HEAD,()->members(p,data,kind,row));
   put(panel,37,"MOTD","Read your organisation message",Material.WRITABLE_BOOK,()->motd(p,data,kind,row));
@@ -92,17 +144,17 @@ final class OrganisationMenus implements Listener {
   String[] directions={"north","east","south","west","all"};int[] slots={13,23,31,21,22};int[] additions={width,height,width,height,2*width+2*height+4};
   boolean manage=row.get("canManage").getAsBoolean(),home=row.has("homeBlock")&&!row.get("homeBlock").isJsonNull();
   for(int i=0;i<directions.length;i++){String direction=directions[i];int addition=additions[i],next=used+addition;boolean allowed=manage&&home&&capacity>0&&next<=capacity;
-   put(screen,slots[i],"Expand "+direction,allowed?"Add "+addition+" adjacent chunks\nResult: "+next+" / "+capacity+"\nReview before applying":!manage?"Current organisation management required":!home?"Set your Home Block first":capacity==0?"Claim entitlement unavailable":"Needs "+next+" chunks; unlocked limit "+capacity,allowed?Material.LIME_DYE:Material.GRAY_DYE,()->{if(!allowed)return;var confirm=panel(p,"Confirm claim expansion",!kind.equals("clans"));put(confirm,13,"Expand "+direction,"Add "+addition+" chunks around the current estate\nResult: "+next+" / "+capacity+" chunks\nExisting Home Block stays in place\nForeign claims and active wars are checked",Material.MAP,()->claims(p,data,kind,row));put(confirm,30,"Confirm expansion","Use unlocked capacity; no new tier purchase",Material.LIME_DYE,()->perform(p,kind,row,"expand-claim",direction));put(confirm,32,"Cancel","Leave the estate unchanged",Material.ARROW,()->claims(p,data,kind,row));show(p,confirm);});
+   put(screen,slots[i],"Expand "+direction,allowed?"Add "+addition+" adjacent chunks\nResult: "+next+" / "+capacity+"\nUses unlocked capacity":!manage?"Current organisation management required":!home?"Set your Home Block first":capacity==0?"Claim entitlement unavailable":"Needs "+next+" chunks; unlocked limit "+capacity,allowed?Material.LIME_DYE:Material.GRAY_DYE,()->{if(allowed)perform(p,kind,row,"expand-claim",direction);});
   }
   put(screen,45,"Back","Organisation",Material.ARROW,()->organisation(p,data,kind,row));show(p,screen);
  }
- private void confirmHome(Player p,JsonObject data,String kind,JsonObject row){var panel=panel(p,"Confirm Home Block",!kind.equals("clans"));var at=p.getLocation();put(panel,13,"Set Home Block here",at.getWorld().getName()+" · "+at.getBlockX()+", "+at.getBlockY()+", "+at.getBlockZ()+"\nOne Home Block chunk\nYour deed is checked on confirmation",Material.GOLD_BLOCK,()->confirmHome(p,data,kind,row));put(panel,30,"Confirm current position","Record this location through JARVIS",Material.LIME_DYE,()->perform(p,kind,row,"set-home",null));put(panel,32,"Cancel","Preserve the registered location",Material.RED_DYE,()->organisation(p,data,kind,row));close(panel,p);show(p,panel);}
  private void wars(Player p,JsonObject data,String kind,JsonObject row){var panel=panel(p,"War deployments",false);int slot=9;for(var value:row.getAsJsonArray("wars")){var war=value.getAsJsonObject();if(slot>=45)break;put(panel,slot++,war.get("targetName").getAsString(),"Active war · deploy during boarding",Material.CROSSBOW,()->perform(p,kind,row,"war-transport",war.get("keyId").getAsString()));}put(panel,45,"Back","Organisation",Material.ARROW,()->organisation(p,data,kind,row));close(panel,p);show(p,panel);}
- private void perform(Player p,String kind,JsonObject row,String action,String war){
+ private void perform(Player p,String kind,JsonObject row,String action,String war){perform(p,kind,row,action,war,true);}
+ private void perform(Player p,String kind,JsonObject row,String action,String war,boolean reopen){
   if(!busy.add(p.getUniqueId()))return;var input=new JsonObject();input.addProperty("action",action);input.addProperty("kind",kind.equals("clans")?"clan":kind.equals("companies")?"company":"protected");input.addProperty("id",row.get("id").getAsString());input.add("authorityVersion",row.get("authorityVersion"));input.addProperty("requestId",UUID.randomUUID().toString());
   if(Set.of("set-home","expand-claim").contains(action)){input.addProperty("confirmed",true);input.addProperty("expectedRevision",row.get("claimRevision").getAsInt());}if(war!=null)input.addProperty(action.equals("expand-claim")?"direction":"warKeyId",war);
   p.closeInventory();p.sendMessage("Jarvis executing matrix");
-  try{bridge.action(p,input).whenComplete((result,error)->{if(!plugin.isEnabled())return;Bukkit.getScheduler().runTask(plugin,()->{busy.remove(p.getUniqueId());if(!p.isOnline())return;if(error!=null){Throwable failure=error;while(failure.getCause()!=null)failure=failure.getCause();p.sendMessage(failure instanceof java.io.IOException?failure.getMessage():"Your organisation action could not be confirmed. Reopen the menu.");return;}if(result.has("message"))p.sendMessage(result.get("message").getAsString());if(Set.of("set-home","expand-claim").contains(action))open(p,kind);});});}catch(Exception error){busy.remove(p.getUniqueId());p.sendMessage("The organisation connector is temporarily unavailable.");}
+  try{bridge.action(p,input).whenComplete((result,error)->{if(!plugin.isEnabled())return;Bukkit.getScheduler().runTask(plugin,()->{busy.remove(p.getUniqueId());if(!p.isOnline())return;if(error!=null){Throwable failure=error;while(failure.getCause()!=null)failure=failure.getCause();p.sendMessage(failure instanceof java.io.IOException?failure.getMessage():"Your organisation action could not be confirmed. Reopen the menu.");return;}if(result.has("message"))p.sendMessage(result.get("message").getAsString());if(reopen&&Set.of("set-home","expand-claim").contains(action))open(p,kind);});});}catch(Exception error){busy.remove(p.getUniqueId());p.sendMessage("The organisation connector is temporarily unavailable.");}
  }
  private void members(Player p,JsonObject data,String kind,JsonObject row){var panel=panel(p,"Members · "+name(row),!kind.equals("clans"));if(row.has("members")){int slot=0;for(var value:row.getAsJsonArray("members")){if(slot>=45)break;var person=value.getAsJsonObject();put(panel,slot++,person.get("name").getAsString(),person.get("role").getAsString(),Material.PLAYER_HEAD,()->members(p,data,kind,row));}}put(panel,45,"Back","Organisation",Material.ARROW,()->organisation(p,data,kind,row));close(panel,p);show(p,panel);}
  private void motd(Player p,JsonObject data,String kind,JsonObject row){String message=row.has("motd")?row.get("motd").getAsString():"";var panel=panel(p,"MOTD · "+name(row),!kind.equals("clans"));put(panel,22,name(row),message.isBlank()?"No message has been published.":message,Material.WRITABLE_BOOK,()->motd(p,data,kind,row));put(panel,45,"Back","Organisation",Material.ARROW,()->organisation(p,data,kind,row));close(panel,p);show(p,panel);}
