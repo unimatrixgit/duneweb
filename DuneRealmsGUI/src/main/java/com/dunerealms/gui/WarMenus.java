@@ -27,6 +27,67 @@ final class WarMenus implements Listener {
  private void put(Panel p,int slot,String title,String body,Material material,Runnable action){var item=new ItemStack(material);var meta=item.getItemMeta();meta.displayName(Component.text(title,NamedTextColor.GOLD));meta.lore(Arrays.stream(body.split("\n")).map(x->Component.text(x,NamedTextColor.GRAY)).toList());item.setItemMeta(meta);p.inventory.setItem(slot,item);if(action!=null){p.actions.put(slot,action);p.choices.add(new BedrockForms.Choice(title,body,action));}else p.description+="\n\n"+title+"\n"+body;}
  private void show(Player p,Panel panel){if(BedrockForms.isBedrock(p)){BedrockForms.show(plugin,p,panel.title,panel.description,List.copyOf(panel.choices));return;}if(MCGUIMenus.show(p,panel.title,panel.title.equals("War Muster Room")?panel.baseDescription:panel.description,panel.inventory,panel.actions,panel.gate))return;p.openInventory(panel.inventory);Bukkit.getScheduler().runTaskLater(plugin,panel.gate::expire,2400L);}
  private void request(Player p,JsonObject input,Consumer<JsonObject> result){UUID id=p.getUniqueId(),world=p.getWorld().getUID();if(!pending.add(id))return;p.closeInventory();Bukkit.getScheduler().runTaskAsynchronously(plugin,()->{JsonObject data=null;String error=null;try{data=bridge.warMuster(id,input);}catch(Exception e){error=e instanceof java.io.IOException?e.getMessage():"War muster is temporarily unavailable.";}JsonObject received=data;String message=error;if(!plugin.isEnabled())return;Bukkit.getScheduler().runTask(plugin,()->{pending.remove(id);if(!p.isOnline()||!world.equals(p.getWorld().getUID()))return;if(message!=null){p.sendMessage(message);return;}if(received==null||!yes(received,"ok")){p.sendMessage(received==null?"War muster unavailable.":text(received,"message","War muster unavailable."));return;}result.accept(received);});});}
+ void command(Player player,String[] args){
+  if(args.length==0){open(player);return;}
+  String operation=args[0].toLowerCase(Locale.ROOT);
+  boolean save=operation.equals("save");
+  if(!Set.of("list","status","candidates","save","launch").contains(operation)
+    ||args.length>(save?10:operation.equals("list")?1:2)
+    ||save&&args.length<2){
+   player.sendMessage("Use /warmuster list, status, candidates, launch, or save <war-id> [player-uuid ...].");
+   return;
+  }
+  var query=new JsonObject();query.addProperty("action","read");
+  request(player,query,data->{
+   var wars=data.getAsJsonArray("wars");
+   if(wars.isEmpty()){player.sendMessage("You have no current clan war.");return;}
+   if(operation.equals("list")){
+    for(var value:wars){
+     var war=value.getAsJsonObject();player.sendMessage(text(war,"warId","")+" · "+text(war,"title","Clan war"));
+    }
+    return;
+   }
+   JsonObject row=null;
+   for(var value:wars){
+    var candidate=value.getAsJsonObject();
+    if(args.length==1&&wars.size()==1||args.length>1&&args[1].equals(text(candidate,"warId",""))){row=candidate;break;}
+   }
+   if(row==null){player.sendMessage("Use /warmuster list to find the war ID.");return;}
+   switch(operation){
+    case "status"->{
+     player.sendMessage(text(row,"title","Clan war")+(yes(row,"launched")?" · Launched":""));
+     for(var value:row.getAsJsonArray("teams")){
+      var team=value.getAsJsonObject();
+      player.sendMessage(text(team,"name","Team")+" · "+team.get("count").getAsInt()+" / "+team.get("capacity").getAsInt()+" · "+home(team));
+     }
+     for(String id:selected(row)){
+      var entry=member(row,id);if(entry!=null)player.sendMessage("Roster: "+text(entry,"name",id));
+     }
+    }
+    case "candidates"->{
+     for(var value:row.getAsJsonArray("candidates")){
+      var candidate=value.getAsJsonObject();
+      player.sendMessage(text(candidate,"name","Member")+" · "+text(candidate,"uuid",""));
+     }
+    }
+    case "launch"->{
+     if(!yes(row,"canLaunch")){player.sendMessage("This war is not ready to launch.");return;}
+     request(player,action(row,"launch"),result->player.sendMessage("War launched."));
+    }
+    case "save"->{
+     if(!yes(row,"editable")){player.sendMessage("You cannot edit this roster.");return;}
+     var players=new JsonArray();var seen=new HashSet<String>();
+     for(int i=2;i<args.length;i++){
+      String id=args[i].toLowerCase(Locale.ROOT);
+      if(member(row,id)==null||!seen.add(id)){player.sendMessage("Choose distinct players from /warmuster candidates.");return;}
+      players.add(id);
+     }
+     var input=action(row,"save");input.add("players",players);
+     request(player,input,result->player.sendMessage("Roster saved to the website."));
+    }
+   }
+  });
+ }
  void open(Player p){var in=new JsonObject();in.addProperty("action","read");request(p,in,data->{var wars=data.getAsJsonArray("wars");if(wars.size()==1){var row=wars.get(0).getAsJsonObject();muster(p,row,selected(row));return;}var screen=new Panel(p,"War Marshal","Clan warfare · 8 players per side. Larger wars are administered on the website.");int slot=10;for(var entry:wars){if(slot>=45)break;var row=entry.getAsJsonObject();put(screen,slot++,text(row,"title","Clan war"),"War ID: "+text(row,"warId","")+"\nOpen your team muster.",Material.FILLED_MAP,()->muster(p,row,selected(row)));}if(wars.isEmpty())put(screen,22,"No current clan war","Agree a war and calendar hour in the website War Exchange first.",Material.MAP,null);put(screen,49,"War Exchange","Open the existing website War Exchange",Material.WRITABLE_BOOK,()->{p.closeInventory();p.sendMessage(Component.text("Open War Exchange →",NamedTextColor.GOLD).clickEvent(ClickEvent.openUrl("https://www.dunerealms.com/government.html")));});show(p,screen);});}
  private static List<String> selected(JsonObject row){List<String> result=new ArrayList<>();for(var e:row.getAsJsonArray("selected"))result.add(e.getAsString());while(result.size()<8)result.add(null);return result;}
  private static JsonObject member(JsonObject row,String id){if(id!=null)for(var e:row.getAsJsonArray("candidates")){var m=e.getAsJsonObject();if(id.equals(text(m,"uuid","")))return m;}return null;}

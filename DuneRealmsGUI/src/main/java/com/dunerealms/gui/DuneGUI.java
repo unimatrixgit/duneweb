@@ -114,7 +114,7 @@ public final class DuneGUI extends JavaPlugin implements Listener,CommandExecuto
   }
   if(command.getName().equals("decisions")){quests.decisionCommand(p,args);return true;}
   if(command.getName().equals("rosterkey")){if(args.length!=1)p.sendMessage("Use /rosterkey <team invite code>");else warMenus.accept(p,args[0]);return true;}
-  if(command.getName().equals("warmuster")){warMenus.open(p);return true;}
+  if(command.getName().equals("warmuster")){warMenus.command(p,args);return true;}
   if(command.getName().equals("start")){quests.starterJournal(p);return true;}
   if(command.getName().equals("drgui")&&args.length==1&&args[0].equalsIgnoreCase("organisations")){organisations.open(p,null);return true;}
   if(command.getName().equals("drgui")&&args.length==1&&args[0].equalsIgnoreCase("pack")){
