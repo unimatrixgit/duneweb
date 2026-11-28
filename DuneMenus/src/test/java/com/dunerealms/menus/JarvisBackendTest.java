@@ -1,0 +1,43 @@
+package com.dunerealms.menus;
+
+import com.google.gson.JsonObject;
+import java.util.UUID;
+import org.bukkit.Material;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class JarvisBackendTest {
+    @Test void purchaseUsesTheShownOpaqueIdPriceQuantityAndSameRequestReference() {
+        var offer = new Backend.Listing("offer:018a", "Spice", Material.PAPER, "Guild", 12550, 16, null, true);
+        UUID id = UUID.randomUUID();
+        var request = JarvisBackend.purchaseRequest(offer, 4, id);
+        assertEquals("offer:018a", request.get("listingId").getAsString());
+        assertEquals(12550, request.get("priceMinor").getAsLong());
+        assertEquals(4, request.get("amount").getAsInt());
+        assertEquals(request, JarvisBackend.purchaseRequest(offer, 4, id));
+    }
+
+    @Test void kitPurchaseUsesThePublishedVersion() {
+        var offer = new Backend.Listing("kit:019b", "Kit", Material.PAPER, "Guild", 75500, 1, 7, true);
+        var request = JarvisBackend.purchaseRequest(offer, 1, UUID.randomUUID());
+        assertEquals("buy_kit", request.get("action").getAsString());
+        assertEquals("kit:019b", request.get("kitsetId").getAsString());
+        assertEquals(7, request.get("listingVersion").getAsInt());
+        assertFalse(request.has("listingId"));
+    }
+
+    @Test void journalDoesNotOfferNativeStartForWebsiteOrCompletedMissions() {
+        var row = new JsonObject();
+        row.addProperty("canStart", true);
+        row.addProperty("state", "pending");
+        assertTrue(JarvisBackend.canStart(row));
+        row.addProperty("state", "completed");
+        assertFalse(JarvisBackend.canStart(row));
+        row.addProperty("state", "pending");
+        var requirements = new JsonObject();
+        requirements.addProperty("website", true);
+        requirements.addProperty("minecraft", false);
+        row.add("executionRequirements",requirements);
+        assertFalse(JarvisBackend.canStart(row));
+    }
+}

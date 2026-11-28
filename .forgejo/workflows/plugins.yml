@@ -56,6 +56,16 @@ jobs:
           path: plugin-artifacts/
           if-no-files-found: error
 
+      - name: Test and build the replacement DuneMenus plugin
+        if: github.repository == 'dev/MC'
+        run: gradle --no-daemon -p DuneMenus test jar
+      - uses: actions/upload-artifact@v3
+        if: github.repository == 'dev/MC'
+        with:
+          name: DuneMenus-Development
+          path: DuneMenus/build/libs/DuneMenus.jar
+          if-no-files-found: error
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

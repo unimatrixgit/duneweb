@@ -1,0 +1,89 @@
+package com.dunerealms.menus;
+
+import java.util.List;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
+    static final List<String> IDS = List.of("hub", "travel", "exchange", "clan", "company", "missions",
+            "spice", "war", "politics", "house", "equipment", "bank", "atm", "withdraw");
+    private Backend backend;
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        backend = JarvisBackend.create(this);
+        getLogger().info("Backend: " + backend.getClass().getSimpleName());
+        getServer().getPluginManager().registerEvents(new MenuListener(), this);
+        getServer().getPluginManager().registerEvents(new ChatPrompt(this), this);
+        getCommand("dm").setExecutor(this);
+        getCommand("dm").setTabCompleter(this);
+    }
+
+    Backend backend() { return backend; }
+
+    FullscreenProvider fullscreen() { return getServer().getServicesManager().load(FullscreenProvider.class); }
+
+    Menu.Mode modeFor(Player p) {
+        if (getConfig().getBoolean("bedrock.forms", true) && Bedrock.is(p)) return Menu.Mode.BEDROCK;
+        if (getConfig().getBoolean("fullscreen.enabled", false) && fullscreen() != null) return Menu.Mode.FULLSCREEN;
+        return Menu.Mode.INVENTORY;
+    }
+
+    /** Coloured title, optionally led by the DuneRealms logo glyph from the resource pack. */
+    Component titleFor(Menu m) {
+        Component text = Component.text(m.title(), m.skin().color()).decoration(TextDecoration.BOLD, true).decoration(TextDecoration.ITALIC, false);
+        if (getConfig().getBoolean("resource-pack.logo-in-title", false)) {
+            return Component.text("", NamedTextColor.WHITE).font(Key.key(getConfig().getString("resource-pack.font", "dunerealms:menu")))
+                    .append(Component.text(" ")).append(text);
+        }
+        return Component.text("◆ ", m.skin().color()).append(text);
+    }
+
+    Menu create(String id, Player p, Menu parent) {
+        return switch (id.toLowerCase()) {
+            case "travel" -> new TravelMenu(this, p, parent);
+            case "exchange" -> new ExchangeMenu(this, p, parent);
+            case "clan" -> new ClanMenu(this, p, parent);
+            case "company" -> new CompanyMenu(this, p, parent);
+            case "missions" -> new MissionsMenu(this, p, parent);
+            case "spice" -> new SpiceMenu(this, p, parent);
+            case "war" -> new WarMenu(this, p, parent);
+            case "politics" -> new PoliticsMenu(this, p, parent);
+            case "house" -> new HouseMenu(this, p, parent);
+            case "equipment" -> new EquipmentMenu(this, p, parent);
+            case "bank" -> new BankMenu(this, p, parent);
+            case "atm" -> new AtmMenu(this, p, parent, AtmMenu.Tab.DEPOSIT);
+            case "withdraw" -> new AtmMenu(this, p, parent, AtmMenu.Tab.WITHDRAW);
+            default -> new HubMenu(this, p);
+        };
+    }
+
+    @Override
+    public boolean onCommand(CommandSender s, Command c, String l, String[] a) {
+        if (a.length > 0 && a[0].equalsIgnoreCase("reload")) {
+            if (!s.hasPermission("dunemenus.admin")) { s.sendMessage("No permission."); return true; }
+            reloadConfig();
+            s.sendMessage("DuneMenus config reloaded. (Backend changes need a restart.)");
+            return true;
+        }
+        if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
+        if (!p.hasPermission("dunemenus.use")) { p.sendMessage("No permission."); return true; }
+        create(a.length == 0 ? "hub" : a[0], p, null).open();
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender s, Command c, String l, String[] a) {
+        if (a.length != 1) return List.of();
+        return java.util.stream.Stream.concat(IDS.stream(), java.util.stream.Stream.of("reload"))
+                .filter(x -> x.startsWith(a[0].toLowerCase())).toList();
+    }
+}
