@@ -88,18 +88,21 @@ jobs:
         run: |
           set -euo pipefail
           node --test tools/build-planet-texture-packs.test.mjs
-          curl --fail --location --retry 2 https://www.dunerealms.com/downloads/DuneRealms-Network-Artwork-v3.zip -o central-pack-baseline.zip
+          curl --fail --location --retry 2 https://www.dunerealms.com/downloads/DuneRealms-Network-Artwork-v6.zip -o central-pack-baseline.zip
           python3 - <<'PYTHON'
           import pathlib
           import runpy
           repair = runpy.run_path('tools/build-resourcepack-repair.py')
-          entries = repair['read_pack'](pathlib.Path('central-pack-baseline.zip'), repair['OLD_NETWORK'])
-          for name, data in repair['world_artwork'](entries).items():
+          entries = repair['read_pack'](
+              pathlib.Path('central-pack-baseline.zip'),
+              'ed2533646ee5e19a1dbfeec66e5791d1011a5107e6fcc4153372e431dfc5f56a',
+          )
+          for name, data in entries.items():
               target = pathlib.Path('central-pack-base') / name
               target.parent.mkdir(parents=True, exist_ok=True)
               target.write_bytes(data)
           PYTHON
-          node tools/build-central-resource-pack.mjs central-pack-base central-pack-output 1
+          node tools/build-central-resource-pack.mjs central-pack-base central-pack-output 2
           printf '%s\n' "$GITHUB_SHA" > central-pack-output/SOURCE_COMMIT
           (cd central-pack-output && sha256sum -- *.zip central-pack-manifest.json SOURCE_COMMIT > SHA256SUMS)
       - uses: actions/upload-artifact@v3

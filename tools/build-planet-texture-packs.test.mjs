@@ -96,3 +96,21 @@ test('central generation refuses to overwrite a different item definition or mod
    error=>error.message==='Conflicting pack entry: '+file);
  }
 });
+
+test('the central builder preserves compatible common runtime assets and leaves native overlays outside the base',()=>{
+ const inherited=[
+  'pack.mcmeta',
+  'assets/dunerealms/items/ecology/water_of_life.json',
+  'assets/dunerealms/models/item/ecology/jerboa_egg.json',
+  'assets/dunerealms/textures/entity/npc/chani.png',
+  'assets/dunerealms/particles/fixture.json',
+  'assets/dunerealms/sounds.json',
+  'assets/dunerealms/sounds/fixture.ogg'
+ ];
+ const base=new Map(inherited.map(name=>[name,Buffer.from(name==='pack.mcmeta'
+  ?JSON.stringify({pack:{pack_format:64}}):name)]));
+ const entries=centralPackEntries(base);
+ for(const name of inherited)assert.deepEqual(entries.get(name),base.get(name),name);
+ assert(!entries.has('assets/minecraft/textures/block/stone.png'));
+ assert(entries.has('assets/dunerealms/textures/planets/arrakis/block/stone.png'));
+});
