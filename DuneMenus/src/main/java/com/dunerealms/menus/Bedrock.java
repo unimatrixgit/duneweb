@@ -6,7 +6,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-/** Floodgate forms, built from the same menu definition. Same API calls as the existing DunerealmsGUI BedrockForms. */
+/** Floodgate forms built from the same menu definition. */
 final class Bedrock {
     private Bedrock() {}
 

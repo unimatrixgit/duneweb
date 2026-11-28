@@ -8,7 +8,7 @@ commands:
   dm:
     description: Open a DuneRealms menu
     usage: /dm [hub|travel|exchange|clan|company|missions|spice|war|politics|house|equipment|reload]
-    aliases: [dunemenu]
+    aliases: [dunemenu, menu, navigator]
 permissions:
   dunemenus.use: {default: true}
   dunemenus.admin: {default: op}

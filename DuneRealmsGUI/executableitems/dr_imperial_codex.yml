@@ -37,17 +37,5 @@ giveFirstJoinFeatures:
   giveFirstJoin: false
 restrictions:
   locked-in-inventory: false
-activators:
-  open_console:
-    name: Open Imperial Codex
-    option: PLAYER_RIGHT_CLICK
-    typeTarget: NO_TYPE_TARGET
-    usageModification: 0
-    cancelEvent: true
-    autoUpdateItem: false
-    cooldownFeatures:
-      cooldown: 1
-    detailedSlots: [-1]
-    playerCommands:
-    - SUDO drgui
+activators: {}
 variables: {}

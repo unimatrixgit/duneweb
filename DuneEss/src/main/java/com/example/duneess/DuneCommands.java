@@ -30,7 +30,7 @@ final class DuneCommands implements TabExecutor {
         Map.entry("sell", "dunerealmsgui:sellall"), Map.entry("sellall", "dunerealmsgui:sellall"),
         Map.entry("clan", "dunerealmsgui:clan"),
         Map.entry("company", "dunerealmsgui:company"), Map.entry("office", "dunerealmsgui:polgui"),
-        Map.entry("scoreboard", "dunerealmsgui:drscoreboard"), Map.entry("menu", "dunerealmsgui:drgui"),
+        Map.entry("scoreboard", "dunerealmsgui:drscoreboard"), Map.entry("menu", "dunemenus:dm"),
         Map.entry("guildtravel", "dunerealmsgui:guildtravel"), Map.entry("warmuster", "dunerealmsgui:warmuster"),
         Map.entry("rosterkey", "dunerealmsgui:rosterkey"), Map.entry("lobby", "dunelobby:lobby"),
         Map.entry("lobbyadmin", "dunelobby:dunelobby"), Map.entry("npc", "dunenpc:dunenpc"),
