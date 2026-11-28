@@ -24,30 +24,30 @@ public interface Backend {
         public static Result no(String m)  { return new Result(false, m); }
     }
     /** fareMinor: -1 unknown (no fare line shown), 0 free, >0 price. */
-    record World(String id, String name, String tagline, Material icon, int online, boolean up, long fareMinor) {}
+    record World(String id, String name, String tagline, Material icon, int online, boolean up, long fareMinor, String keyId, int version) {}
     record Listing(String id, String title, Material icon, String seller, long priceMinor, int quantity, Integer kitVersion, boolean purchasable) {}
     record Page(List<Listing> items, boolean hasNext) {}
-    record Org(String name, String role, int members, long vaultMinor) {}
+    record Org(String name, String role, int members, Long vaultMinor, String id, String revision, String warKey) {}
     record Member(UUID id, String name, String role) {}
     /** state is one of ACTIVE, AVAILABLE, DONE. */
     record Mission(String id, String title, Material icon, String state, int percent, boolean claimable, String summary, Long revision) {}
-    record Spice(int carried, long guildQuote, long smugglerQuote, long pendingMinor) {}
+    record Spice(int carried, int guildCount, int smugglerCount, boolean guildEnabled, boolean smugglerEnabled, int pendingCount) {}
     /** roster has 8 entries; blank = empty slot. */
-    record War(String title, List<String> roster, List<String> status, boolean canLaunch) {}
-    record Decision(String id, String title, Material icon, String cost, String effect, boolean allowed) {}
+    record War(String title, List<String> roster, List<String> status, boolean canLaunch, boolean editable, UUID draftId) {}
+    record Decision(String id, String title, Material icon, String cost, String effect, boolean allowed, String npcRole, String sourceAccount, String feeMinor) {}
     record House(String id, String name, String motto, Material banner, int version) {}
     /** Rihla account. reservedMinor = amount+tax locked by pending outgoing transfers. collectableMinor = incoming transfers waiting to be collected. */
     record Account(String accountNo, long balanceMinor, long reservedMinor, long collectableMinor) {}
     /** direction is "OUT" (you sent it, still pending, cancellable) or "IN" (waiting for you to collect). taxMinor is only set for OUT. */
     record Transfer(long id, String direction, String counterparty, long amountMinor, long taxMinor, String when) {}
-    record Refit(boolean possible, String itemName, Material icon, List<String> costs, String note) {}
+    record Refit(boolean possible, String itemName, Material icon, List<String> costs, String note, UUID quoteId) {}
 
     private static <T> CompletableFuture<T> na() { return CompletableFuture.failedFuture(new Unavailable()); }
 
     // ---- wallet / travel ----
     default CompletableFuture<Long> balance(Player p) { return na(); }
     default CompletableFuture<List<World>> worlds(Player p) { return na(); }
-    default CompletableFuture<Result> book(Player p, String worldId) { return na(); }
+    default CompletableFuture<Result> book(Player p, World destination) { return na(); }
     // ---- exchange (tab is "buy" | "kits" | "mine") ----
     default CompletableFuture<Page> listings(Player p, String tab, int page) { return na(); }
     default CompletableFuture<Result> buy(Player p, Listing offer, int qty) { return na(); }
@@ -59,27 +59,27 @@ public interface Backend {
     default CompletableFuture<Org> org(Player p, String kind) { return na(); }
     default CompletableFuture<List<Member>> members(Player p, String kind) { return na(); }
     /** action ids used by the menus: home, claims, vault, allies, wars, invite, transactions, roles, war-transport */
-    default CompletableFuture<Result> orgAction(Player p, String kind, String action) { return na(); }
+    default CompletableFuture<Result> orgAction(Player p, String kind, String action, Org shown) { return na(); }
     // ---- missions ----
     default CompletableFuture<List<Mission>> missions(Player p) { return na(); }
     default CompletableFuture<Result> missionAction(Player p, Mission mission, boolean claim) { return na(); }
     // ---- spice (channel is "guild" | "smuggler") ----
     default CompletableFuture<Spice> spice(Player p) { return na(); }
-    default CompletableFuture<Result> sellSpice(Player p, String channel) { return na(); }
+    default CompletableFuture<Result> sellSpice(Player p, String channel, int shownCount) { return na(); }
     default CompletableFuture<Result> collectSpice(Player p) { return na(); }
     // ---- war muster ----
     default CompletableFuture<War> war(Player p) { return na(); }
-    default CompletableFuture<List<Member>> warCandidates(Player p) { return na(); }
-    default CompletableFuture<Result> warAssign(Player p, int slot, UUID candidateOrNull) { return na(); }
-    default CompletableFuture<Result> warSave(Player p) { return na(); }
-    default CompletableFuture<Result> warLaunch(Player p) { return na(); }
+    default CompletableFuture<List<Member>> warCandidates(Player p, War war) { return na(); }
+    default CompletableFuture<Result> warAssign(Player p, War war, int slot, UUID candidateOrNull) { return na(); }
+    default CompletableFuture<Result> warSave(Player p, War war) { return na(); }
+    default CompletableFuture<Result> warLaunch(Player p, War war) { return na(); }
     // ---- politics / house / equipment ----
     default CompletableFuture<List<Decision>> decisions(Player p) { return na(); }
-    default CompletableFuture<Result> enact(Player p, String id) { return na(); }
+    default CompletableFuture<Result> enact(Player p, Decision decision) { return na(); }
     default CompletableFuture<List<House>> houses(Player p) { return na(); }
     default CompletableFuture<Result> chooseHouse(Player p, House house) { return na(); }
     default CompletableFuture<Refit> refitQuote(Player p) { return na(); }
-    default CompletableFuture<Result> refit(Player p) { return na(); }
+    default CompletableFuture<Result> refit(Player p, Refit quote) { return na(); }
     // ---- Rihla money transfer (Corrino Group). Used by the Bank screen and the ATM. ----
     // Rules (docs/BACKEND.md): private account per user; sending creates a pending transfer that reserves
     // amount + tax (1% up to and including 3,000 DM, 5% above, rounded UP to the next cent); the recipient

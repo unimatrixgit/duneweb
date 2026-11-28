@@ -20,7 +20,7 @@ final class EquipmentMenu extends Menu {
             put(10, Ui.item(q.icon(), "<white><b>" + q.itemName(), "<gray>Your original item"));
             put(13, Ui.item(Material.IRON_INGOT, "<aqua><b>Needs", q.costs().stream().map(c -> "<gray>" + c).toArray(String[]::new)));
             if (q.possible())
-                put(16, Ui.glow(Ui.item(Material.SMITHING_TABLE, "<green><b>Refit now", "<gray>" + q.note())), t -> act(backend().refit(player)));
+                put(16, Ui.glow(Ui.item(Material.SMITHING_TABLE, "<green><b>Refit now", "<gray>" + q.note())), t -> act(backend().refit(player,q)));
             else
                 put(16, Ui.item(Material.BARRIER, "<red>Can't refit yet", "<gray>" + q.note()));
         });

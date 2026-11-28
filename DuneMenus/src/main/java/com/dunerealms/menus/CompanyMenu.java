@@ -11,9 +11,10 @@ final class CompanyMenu extends Menu {
     String title() { return "Company · Ledger Hall"; }
     String subtitle() { return "“Fortunes are built in ledgers before they are built in stone.”"; }
     int rows() { return 6; }
+    private Backend.Org shown;
 
     private void tool(int slot, Material m, String name, String sub, String action) {
-        put(slot, Ui.item(m, name, "<gray>" + sub), t -> act(backend().orgAction(player, "company", action)));
+        put(slot, Ui.item(m, name, "<gray>" + sub), t -> act(backend().orgAction(player, "company", action, shown)));
     }
 
     void draw() {
@@ -25,8 +26,9 @@ final class CompanyMenu extends Menu {
         put(27, Ui.item(Material.LIGHTNING_ROD, "<white><b>Operations"));
         put(4, Ui.item(Material.COPPER_BLOCK, "<aqua><b>Your company", "<gray>Loading…"));
         load(backend().org(player, "company"), o -> {
+            shown = o;
             put(4, Ui.glow(Ui.item(Material.COPPER_BLOCK, "<aqua><b>" + o.name(), "<gray>Role: <white>" + o.role(), "<gray>Members: <white>" + o.members())));
-            put(10, Ui.item(Material.GOLD_INGOT, "<gold>Balance", "<white>" + Ui.dm(o.vaultMinor())));
+            put(10, Ui.item(Material.GOLD_INGOT, "<gold>Balance", "<white>" + (o.vaultMinor() == null ? "Unavailable" : Ui.dm(o.vaultMinor()))));
         });
         tool(11, Material.ENDER_CHEST, "<gold>Vault", "Move funds", "vault");
         tool(12, Material.BOOK, "<gold>Transactions", "Recent activity", "transactions");

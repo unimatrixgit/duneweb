@@ -11,9 +11,10 @@ final class ClanMenu extends Menu {
     String title() { return "House & Clan · Hearth"; }
     String subtitle() { return "“A House is only as strong as its people.”"; }
     int rows() { return 6; }
+    private Backend.Org shown;
 
     private void spoke(int slot, Material m, String name, String sub, String action) {
-        put(slot, Ui.item(m, name, "<gray>" + sub), t -> act(backend().orgAction(player, "clan", action)));
+        put(slot, Ui.item(m, name, "<gray>" + sub), t -> act(backend().orgAction(player, "clan", action, shown)));
     }
 
     void draw() {
@@ -21,8 +22,11 @@ final class ClanMenu extends Menu {
         for (int s : new int[]{13, 21, 23, 31}) put(s, Ui.pane(Material.GREEN_STAINED_GLASS_PANE));
         back(45);
         put(22, Ui.item(Material.WHITE_BANNER, "<green><b>Your clan", "<gray>Loading…"));
-        load(backend().org(player, "clan"), o -> put(22, Ui.glow(Ui.item(Material.WHITE_BANNER, "<green><b>" + o.name(),
-                "<gray>Role: <white>" + o.role(), "<gray>Members: <white>" + o.members(), "<gray>Vault: <gold>" + Ui.dm(o.vaultMinor())))));
+        load(backend().org(player, "clan"), o -> {
+            shown = o;
+            put(22, Ui.glow(Ui.item(Material.WHITE_BANNER, "<green><b>" + o.name(),
+                "<gray>Role: <white>" + o.role(), "<gray>Members: <white>" + o.members(), "<gray>Vault: <gold>" + (o.vaultMinor() == null ? "Unavailable" : Ui.dm(o.vaultMinor())))));
+        });
         put(4, Ui.item(Material.PLAYER_HEAD, "<green>Members", "<gray>Your roster"), t -> go(new MembersMenu(plugin, player, this, "clan")));
         spoke(40, Material.RED_BED, "<green>Clan home", "Teleport to base", "home");
         spoke(20, Material.FILLED_MAP, "<gold>Territory", "Claims and borders", "claims");

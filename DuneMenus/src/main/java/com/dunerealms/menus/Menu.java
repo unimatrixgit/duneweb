@@ -48,6 +48,7 @@ abstract class Menu implements InventoryHolder {
 
     // ---------------------------------------------------------------- lifecycle
     final void open() {
+        if (!available()) return;
         active = true;
         mode = plugin.modeFor(player);
         if (inv == null) inv = Bukkit.createInventory(this, rows() * 9, plugin.titleFor(this));
@@ -66,8 +67,19 @@ abstract class Menu implements InventoryHolder {
     protected void end() { active = false; player.closeInventory(); }
 
     protected void go(Menu next) {
+        if (!next.available()) return;
         active = false;
         Bukkit.getScheduler().runTask(plugin, next::open);
+    }
+
+    private boolean available() {
+        return switch (id()) {
+            case "bank", "atm", "withdraw" -> {
+                say(Backend.Result.no("Rihla is currently unavailable in Minecraft."));
+                yield false;
+            }
+            default -> true;
+        };
     }
 
     final void redraw() {

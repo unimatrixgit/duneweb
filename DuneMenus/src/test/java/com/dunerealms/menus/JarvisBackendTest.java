@@ -40,4 +40,41 @@ class JarvisBackendTest {
         row.add("executionRequirements",requirements);
         assertFalse(JarvisBackend.canStart(row));
     }
+    @Test void organisationActionRequiresTheShownIdentityAndRevision() {
+        var shown = new Backend.Org("Guild", "Member", 3, null, "clan:11", "8", "");
+        var current = new JsonObject();
+        current.addProperty("id", "clan:11");
+        current.addProperty("authorityVersion", "8");
+        assertTrue(JarvisBackend.matchesOrganisation(shown, current));
+        assertFalse(JarvisBackend.matchesOrganisation(null, current));
+        current.addProperty("authorityVersion", "9");
+        assertFalse(JarvisBackend.matchesOrganisation(shown, current));
+        current.addProperty("authorityVersion", "8");
+        current.addProperty("id", "clan:12");
+        assertFalse(JarvisBackend.matchesOrganisation(shown, current));
+    }
+
+    @Test void decisionRequiresOneEligibleAccountOrExplicitlyNoFunding() {
+        var decision = new JsonObject();
+        decision.addProperty("feeMinor", "1500");
+        var accounts = new com.google.gson.JsonArray();
+        decision.add("accounts", accounts);
+        assertNull(JarvisBackend.decisionAccount(decision));
+        var eligible = new JsonObject();
+        eligible.addProperty("availableMinor", "1500");
+        eligible.addProperty("id", "org:1");
+        accounts.add(eligible);
+        assertEquals("org:1", JarvisBackend.decisionAccount(decision));
+        var second = eligible.deepCopy();
+        second.addProperty("id", "org:2");
+        accounts.add(second);
+        assertNull(JarvisBackend.decisionAccount(decision));
+        decision.addProperty("fundingRequired", false);
+        assertEquals("", JarvisBackend.decisionAccount(decision));
+        decision.add("parameters", new JsonObject());
+        assertNull(JarvisBackend.decisionAccount(decision));
+        decision.remove("parameters");
+        decision.addProperty("kind", "website");
+        assertNull(JarvisBackend.decisionAccount(decision));
+    }
 }

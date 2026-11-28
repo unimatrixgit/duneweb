@@ -29,7 +29,7 @@ final class PoliticsMenu extends Menu {
                 put(r * 9 + 6, Ui.item(Material.BOOK, "<aqua>Effect", "<white>" + d.effect()));
                 if (d.allowed())
                     put(r * 9 + 4, Ui.glow(Ui.item(d.icon(), "<light_purple><b>" + d.title(), "<gray>Cost: <white>" + d.cost(),
-                            "<gray>Effect: <white>" + d.effect(), "", "<yellow>Click to enact")), t -> act(backend().enact(player, d.id())));
+                            "<gray>Effect: <white>" + d.effect(), "", "<yellow>Click to enact")), t -> act(backend().enact(player, d)));
                 else
                     put(r * 9 + 4, Ui.item(Material.GRAY_DYE, "<gray>" + d.title(), "<red>Not available to you"));
             }

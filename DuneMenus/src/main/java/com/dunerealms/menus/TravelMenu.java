@@ -25,15 +25,15 @@ final class TravelMenu extends Menu {
                 var w = worlds.get(i);
                 String fare = w.fareMinor() > 0 ? "<gray>Fare: <gold>" + Ui.dm(w.fareMinor()) : w.fareMinor() == 0 ? "<green>Free passage" : "";
                 put(STARS[i], Ui.item(w.up() ? w.icon() : Material.GRAY_DYE, "<gold><b>" + w.name(),
-                        "<gray>" + w.tagline(), "<gray>Players: <white>" + w.online(), fare, "",
+                        "<gray>" + w.tagline(), w.online() < 0 ? "" : "<gray>Players: <white>" + w.online(), fare, "",
                         w.up() ? "<yellow>Click to travel" : "<red>Offline right now"),
-                        t -> { if (!w.up()) return; end(); book(w.id()); });
+                        t -> { if (!w.up()) return; end(); book(w); });
             }
         });
     }
 
-    private void book(String worldId) {
-        backend().book(player, worldId).whenComplete((r, err) -> org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
+    private void book(Backend.World destination) {
+        backend().book(player, destination).whenComplete((r, err) -> org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
             if (err != null) player.sendMessage(Ui.text("<red>Passage is unavailable right now."));
             else say(r);
         }));

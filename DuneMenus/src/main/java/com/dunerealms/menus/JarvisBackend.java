@@ -4,6 +4,7 @@ import com.dunerealms.jarvis.JarvisTranslator;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -16,16 +17,25 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.inventory.ItemStack;
 
-final class JarvisBackend implements Backend {
+final class JarvisBackend implements Backend, Listener {
     private final JavaPlugin plugin;
     private final JarvisTranslator jarvis;
     private final Set<UUID> pending = new HashSet<>();
     private final Map<UUID, Purchase> retries = new HashMap<>();
+    private final Map<UUID,UUID> guildBookings = new HashMap<>();
+    private final Map<UUID,RefitPermit> refitPermits = new HashMap<>();
+    private final Map<UUID,WarDraft> warDrafts = new HashMap<>();
 
     private record Purchase(Listing offer, int amount, UUID reference) {}
+    private record RefitPermit(UUID quoteId, UUID world, JsonObject request, JsonObject plan, long deadline) {}
+    private record WarDraft(UUID token, JsonObject snapshot, List<String> selected) {}
     @FunctionalInterface private interface Call<T> {
         T run() throws Exception;
     }
@@ -33,6 +43,7 @@ final class JarvisBackend implements Backend {
     private JarvisBackend(JavaPlugin plugin, JarvisTranslator jarvis) {
         this.plugin = plugin;
         this.jarvis = jarvis;
+        Bukkit.getPluginManager().registerEvents(this,plugin);
     }
 
     static Backend create(JavaPlugin plugin) {
@@ -70,6 +81,143 @@ final class JarvisBackend implements Backend {
             pending.remove(id);
             return CompletableFuture.failedFuture(failure);
         }
+    }
+
+    @Override public CompletableFuture<List<World>> worlds(Player player) {
+        if (!guildLobby(player)) return CompletableFuture.failedFuture(new Unavailable());
+        UUID owner = player.getUniqueId();
+        return remote(player, () -> {
+            var house = accepted(jarvis.requestHouse(owner,null,0,null));
+            var quote = accepted(jarvis.requestGuild(owner,action("quote")));
+            var worlds = new ArrayList<World>();
+            String key = text(house,"keyId");
+            int version = house.get("version").getAsInt();
+            for (var destination : array(quote,"destinations")) {
+                String id = destination.getAsString();
+                String name = switch (id) {
+                    case "arrakis" -> "Arrakduin";
+                    case "caladan" -> "Kaladam";
+                    case "giedi_prime" -> "Giedermark";
+                    case "kaitain" -> "Kaiterhof";
+                    case "sigma_draconis_iv" -> "Sigmadraken IV";
+                    default -> null;
+                };
+                if (name != null) worlds.add(new World(id,name,"Imperial Guild passage",Material.COMPASS,-1,
+                    yes(quote,"affordable") && !key.isBlank() && jarvis.worldOnline(id),
+                    quote.get("fareMinor").getAsLong(),key,version));
+            }
+            return List.copyOf(worlds);
+        });
+    }
+
+    @Override public CompletableFuture<Result> book(Player player, World destination) {
+        UUID owner = player.getUniqueId();
+        UUID reference = UUID.randomUUID();
+        if (!guildLobby(player) || !destination.up() || guildBookings.putIfAbsent(owner,reference) != null)
+            return CompletableFuture.completedFuture(Result.no("Passage is unavailable or you already have a booking."));
+        long now = Instant.now().getEpochSecond();
+        long cycle = Math.floorMod(now,1200);
+        long departure = cycle < 300 ? now : now + 1200 - cycle;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!reference.equals(guildBookings.get(owner))) return;
+            if (!guildLobby(player) || Math.floorMod(Instant.now().getEpochSecond(),1200) >= 300 ||
+                Math.floorDiv(Instant.now().getEpochSecond(),1200) != Math.floorDiv(departure,1200)) {
+                guildBookings.remove(owner,reference);
+                if (player.isOnline()) player.sendMessage("Guild boarding expired or you left the Guild.");
+                return;
+            }
+            var query = action("board");
+            query.addProperty("destination",destination.id());
+            query.addProperty("fareMinor",destination.fareMinor());
+            query.addProperty("keyId",destination.keyId());
+            query.addProperty("version",destination.version());
+            query.addProperty("requestId",reference.toString());
+            remote(player, () -> {
+                if (!jarvis.worldOnline(destination.id())) throw new IOException("Destination unavailable.");
+                return accepted(jarvis.requestGuild(owner,query));
+            }).whenComplete((ticket,error) -> {
+                if (!guildBookings.remove(owner,reference) || !guildLobby(player)) return;
+                if (error != null) { player.sendMessage("Guild passage could not be confirmed. Request a fresh fare."); return; }
+                try { jarvis.dispatchGuild(player,ticket); }
+                catch (Exception failure) { player.sendMessage("Passage was not dispatched. Unused reservations expire."); }
+            });
+        },Math.max(1,(departure-now)*20));
+        return CompletableFuture.completedFuture(Result.yes("Passage booked. Fare is collected after arrival."));
+    }
+
+    @EventHandler public void leaveGuild(PlayerChangedWorldEvent event) {
+        guildBookings.remove(event.getPlayer().getUniqueId());
+        refitPermits.remove(event.getPlayer().getUniqueId());
+        warDrafts.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler public void disconnect(PlayerQuitEvent event) {
+        guildBookings.remove(event.getPlayer().getUniqueId());
+        refitPermits.remove(event.getPlayer().getUniqueId());
+        warDrafts.remove(event.getPlayer().getUniqueId());
+    }
+
+    private static boolean guildLobby(Player player) {
+        return player.isOnline() && player.getWorld().getName().equals("guild_lobby");
+    }
+
+    @Override public CompletableFuture<Spice> spice(Player player) {
+        if (!arrakis(player)) return CompletableFuture.failedFuture(new Unavailable());
+        int guild = jarvis.spiceCount(player,"guild"), smuggler = jarvis.spiceCount(player,"smuggler");
+        UUID owner = player.getUniqueId();
+        return remote(player, () -> {
+            var settings = accepted(jarvis.requestSpice(owner,action("read")));
+            var pendingSales = accepted(jarvis.requestSpice(owner,action("pending")));
+            boolean account = yes(settings,"hasAccount");
+            return new Spice(guild,guild,smuggler,account&&guild>0,
+                account&&smuggler>0&&yes(settings,"smugglerEnabled"),array(pendingSales,"pending").size());
+        });
+    }
+
+    @Override public CompletableFuture<Result> sellSpice(Player player, String channel, int shownCount) {
+        return once(player, () -> {
+            if (!arrakis(player) || !Set.of("guild","smuggler").contains(channel) || shownCount < 1 ||
+                jarvis.spiceCount(player,channel) != shownCount)
+                return CompletableFuture.completedFuture(Result.no("Your spice inventory or buyer changed."));
+            UUID owner = player.getUniqueId(), reference = UUID.randomUUID();
+            var query = action("prepare");
+            query.addProperty("requestId",reference.toString());
+            query.addProperty("channel",channel);
+            query.addProperty("amount",shownCount);
+            query.addProperty("confirmed",true);
+            return remote(player, () -> accepted(jarvis.requestSpice(owner,query))).thenCompose(permit -> {
+                if (!arrakis(player) || jarvis.spiceCount(player,channel) != shownCount)
+                    return CompletableFuture.completedFuture(Result.no("Your spice inventory changed. Reopen the menu."));
+                try { jarvis.sellSpice(player,permit); }
+                catch (Exception failure) { return CompletableFuture.completedFuture(Result.no("Spice sale was not confirmed.")); }
+                return remote(player, () -> {
+                    var receipt = settleSpice(owner,reference.toString());
+                    return Result.yes("Sold "+receipt.get("amount").getAsInt()+" Melange Spice. P&O paid "+
+                        Ui.dm(receipt.get("netMinor").getAsLong())+".");
+                });
+            });
+        });
+    }
+
+    @Override public CompletableFuture<Result> collectSpice(Player player) {
+        if (!arrakis(player)) return CompletableFuture.failedFuture(new Unavailable());
+        UUID owner = player.getUniqueId();
+        return once(player, () -> remote(player, () -> {
+            var rows = array(accepted(jarvis.requestSpice(owner,action("pending"))),"pending");
+            for (var row : rows) settleSpice(owner,row.getAsString());
+            return Result.yes(rows.isEmpty() ? "No spice payments are waiting." : "Pending spice payments processed.");
+        }));
+    }
+
+    private JsonObject settleSpice(UUID owner, String reference) throws Exception {
+        var query = action("settle");
+        query.addProperty("requestId",reference);
+        return accepted(jarvis.requestSpice(owner,query));
+    }
+
+    private static boolean arrakis(Player player) {
+        return player.isOnline() && player.getWorld().getName().equals("arrakis") &&
+            player.getWorld().getEnvironment() == org.bukkit.World.Environment.NORMAL;
     }
 
     @Override public CompletableFuture<Page> listings(Player player, String tab, int page) {
@@ -211,6 +359,347 @@ final class JarvisBackend implements Backend {
             }
             return Result.no("That mission is no longer available.");
         }));
+    }
+
+    @Override public CompletableFuture<War> war(Player player) {
+        UUID owner=player.getUniqueId();
+        return remote(player,()->{
+            var rows=array(accepted(jarvis.requestWarMuster(owner,action("read"))),"wars");
+            if(rows.size()!=1)throw new IOException("This menu requires exactly one current war.");
+            return rows.get(0).getAsJsonObject();
+        }).thenApply(row->{
+            var prior=warDrafts.get(owner);
+            var selected=new ArrayList<String>();
+            UUID token=UUID.randomUUID();
+            if(prior!=null && sameWarRevision(prior.snapshot(),row)){
+                selected.addAll(prior.selected());
+                token=prior.token();
+            }else{
+                for(var entry:array(row,"selected"))if(selected.size()<8)
+                    selected.add(entry.isJsonNull()?"":entry.getAsString());
+                while(selected.size()<8)selected.add("");
+            }
+            var roster=new ArrayList<String>();
+            for(String playerId:selected){
+                var member=warCandidate(row,playerId);
+                roster.add(member==null?"":display(member,"name"));
+            }
+            var status=new ArrayList<String>();
+            for(var entry:array(row,"teams")){
+                var team=entry.getAsJsonObject();
+                status.add(display(team,"name")+" · "+text(team,"count")+" / "+text(team,"capacity"));
+            }
+            warDrafts.put(owner,new WarDraft(token,row.deepCopy(),selected));
+            return new War(display(row,"title"),List.copyOf(roster),List.copyOf(status),
+                yes(row,"canLaunch"),yes(row,"editable"),token);
+        });
+    }
+
+    @Override public CompletableFuture<List<Member>> warCandidates(Player player, War war){
+        var draft=currentWar(player,war);
+        if(draft==null||!yes(draft.snapshot(),"editable"))return CompletableFuture.failedFuture(new Unavailable());
+        var result=new ArrayList<Member>();
+        for(var entry:array(draft.snapshot(),"candidates")){
+            var row=entry.getAsJsonObject();
+            try{
+                result.add(new Member(UUID.fromString(text(row,"uuid")),display(row,"name"),
+                    yes(row,"guest")?"Accepted guest":"Clan or client member"));
+            }catch(IllegalArgumentException ignored){}
+        }
+        return CompletableFuture.completedFuture(List.copyOf(result));
+    }
+
+    @Override public CompletableFuture<Result> warAssign(Player player, War war, int slot, UUID candidate){
+        var draft=currentWar(player,war);
+        if(draft==null||!yes(draft.snapshot(),"editable")||slot<0||slot>=8)
+            return CompletableFuture.completedFuture(Result.no("Roster editing is unavailable."));
+        String id=candidate==null?"":candidate.toString();
+        if(!id.isEmpty()&&(warCandidate(draft.snapshot(),id)==null||
+            draft.selected().contains(id)&&!id.equals(draft.selected().get(slot))))
+            return CompletableFuture.completedFuture(Result.no("Choose a current eligible person who is not already assigned."));
+        draft.selected().set(slot,id);
+        return CompletableFuture.completedFuture(Result.yes("Draft updated."));
+    }
+
+    @Override public CompletableFuture<Result> warSave(Player player, War war){return writeWar(player,war,"save");}
+    @Override public CompletableFuture<Result> warLaunch(Player player, War war){return writeWar(player,war,"launch");}
+
+    private CompletableFuture<Result> writeWar(Player player, War war, String verb){
+        UUID owner=player.getUniqueId();
+        return once(player,()->{
+            var draft=currentWar(player,war);
+            if(draft==null||!yes(draft.snapshot(),verb.equals("save")?"editable":"canLaunch"))
+                return CompletableFuture.completedFuture(Result.no("The war or your authority changed."));
+            var row=draft.snapshot();
+            var query=action(verb);
+            query.add("warId",row.get("warId"));
+            query.add("revision",row.get("revision"));
+            query.add("party",row.getAsJsonObject("party").deepCopy());
+            query.addProperty("requestId",UUID.randomUUID().toString());
+            if(verb.equals("save")){
+                var selected=new JsonArray();
+                for(String member:draft.selected())if(!member.isEmpty())selected.add(member);
+                query.add("players",selected);
+            }
+            return remote(player,()->accepted(jarvis.requestWarMuster(owner,query))).thenApply(receipt->{
+                warDrafts.remove(owner,draft);
+                return Result.yes(verb.equals("save")?"Roster saved to the website.":"War launched.");
+            });
+        });
+    }
+
+    private WarDraft currentWar(Player player, War war){
+        var draft=warDrafts.get(player.getUniqueId());
+        return draft!=null&&draft.token().equals(war.draftId())?draft:null;
+    }
+
+    private static boolean sameWarRevision(JsonObject a, JsonObject b){
+        return text(a,"warId").equals(text(b,"warId")) && text(a,"revision").equals(text(b,"revision")) &&
+            java.util.Objects.equals(a.get("party"),b.get("party"));
+    }
+
+    private static JsonObject warCandidate(JsonObject war,String id){
+        if(id.isEmpty())return null;
+        for(var entry:array(war,"candidates")){
+            var row=entry.getAsJsonObject();
+            if(id.equals(text(row,"uuid")))return row;
+        }
+        return null;
+    }
+
+    @Override public CompletableFuture<List<Decision>> decisions(Player player) {
+        UUID owner = player.getUniqueId();
+        return remote(player, () -> array(accepted(jarvis.requestPoliticalDecisions(owner,action("read"))),"decisions"))
+            .thenApply(rows -> {
+                var available = new ArrayList<Decision>();
+                for (var entry:rows) {
+                    var row=entry.getAsJsonObject();
+                    String fee=text(row,"feeMinor"),role=text(row,"npcRole");
+                    String account=decisionAccount(row);
+                    String cost=fee.matches("[0-9]{1,15}")?Ui.dm(Long.parseLong(fee)):"Unavailable";
+                    String funding="";
+                    if (account!=null&&!account.isBlank()) {
+                        for(var entryAccount:array(row,"accounts")) {
+                            var accountRow=entryAccount.getAsJsonObject();
+                            if(account.equals(text(accountRow,"id")))funding=" · "+display(accountRow,"name");
+                        }
+                    }
+                    var dialogue=row.has("dialogue")&&row.get("dialogue").isJsonObject()?row.getAsJsonObject("dialogue"):null;
+                    String effect=dialogue==null?"":display(dialogue,"introduction");
+                    available.add(new Decision(text(row,"id"),display(row,"title"),Material.WRITABLE_BOOK,cost+funding,effect,
+                        account!=null && nearDecisionContact(player,role),role,account,fee));
+                }
+                return List.copyOf(available);
+            });
+    }
+
+    @Override public CompletableFuture<Result> enact(Player player, Decision selection) {
+        UUID owner=player.getUniqueId();
+        return once(player,()->{
+            if(!selection.allowed()||!nearDecisionContact(player,selection.npcRole()))
+                return CompletableFuture.completedFuture(Result.no("Return to the authorised political contact."));
+            var read=action("read");
+            read.addProperty("npcRole",selection.npcRole());
+            return remote(player,()->array(accepted(jarvis.requestPoliticalDecisions(owner,read)),"decisions")).thenCompose(rows->{
+                for(var entry:rows){
+                    var row=entry.getAsJsonObject();
+                    if(!selection.id().equals(text(row,"id")))continue;
+                    if(!selection.feeMinor().equals(text(row,"feeMinor"))||
+                        !java.util.Objects.equals(selection.sourceAccount(),decisionAccount(row))||
+                        !nearDecisionContact(player,selection.npcRole()))break;
+                    var query=action("execute");
+                    query.addProperty("npcRole",selection.npcRole());
+                    query.addProperty("decisionId",selection.id());
+                    query.addProperty("requestId",UUID.randomUUID().toString());
+                    query.addProperty("confirmed",true);
+                    if(!selection.sourceAccount().isBlank())query.addProperty("sourceAccount",selection.sourceAccount());
+                    return remote(player,()->{
+                        var receipt=accepted(jarvis.requestPoliticalDecisions(owner,query));
+                        return Result.yes("Decision recorded · "+text(receipt,"keyId"));
+                    });
+                }
+                return CompletableFuture.completedFuture(Result.no("Decision terms changed. Reopen the menu."));
+            });
+        });
+    }
+
+    private boolean nearDecisionContact(Player player, String role) {
+        try { return !role.isBlank() && jarvis.questCharacterNpc(player,role)!=null; }
+        catch(RuntimeException unavailable){return false;}
+    }
+
+    static String decisionAccount(JsonObject row) {
+        if(text(row,"kind").equals("website")||row.has("parameters"))return null;
+        if(row.has("fundingRequired")&&!yes(row,"fundingRequired"))return "";
+        String fee=text(row,"feeMinor");
+        if(!fee.matches("[0-9]{1,15}"))return null;
+        long amount=Long.parseLong(fee);
+        String selected=null;
+        for(var entry:array(row,"accounts")){
+            var account=entry.getAsJsonObject();
+            String available=text(account,"availableMinor");
+            if(!available.matches("[0-9]{1,18}")||Long.parseLong(available)<amount)continue;
+            String id=text(account,"id");
+            if(id.isBlank()||selected!=null)return null;
+            selected=id;
+        }
+        return selected;
+    }
+
+    @Override public CompletableFuture<Org> org(Player player, String kind) {
+        UUID owner = player.getUniqueId();
+        return remote(player, () -> {
+            var row = singleOrganisation(owner,kind);
+            return new Org(display(row,"name"),yes(row,"canManage")?"Leader / manager":"Member",
+                array(row,"members").size(),null,text(row,"id"),text(row,"authorityVersion"),warKey(row));
+        });
+    }
+
+    @Override public CompletableFuture<List<Member>> members(Player player, String kind) {
+        UUID owner = player.getUniqueId();
+        return remote(player, () -> {
+            var result = new ArrayList<Member>();
+            for (var entry : array(singleOrganisation(owner,kind),"members")) {
+                var member = entry.getAsJsonObject();
+                String linked = text(member,"uuid");
+                if (linked.isBlank()) linked = text(member,"minecraftUuid");
+                UUID id;
+                try { id = UUID.fromString(linked); }
+                catch (IllegalArgumentException invalid) { continue; }
+                result.add(new Member(id,display(member,"name"),display(member,"role")));
+            }
+            return List.copyOf(result);
+        });
+    }
+
+    @Override public CompletableFuture<Result> orgAction(Player player, String kind, String action, Org shown) {
+        if (!Set.of("home","claims","wars","war-transport").contains(action))
+            return CompletableFuture.failedFuture(new Unavailable());
+        UUID owner = player.getUniqueId();
+        return once(player, () -> remote(player, () -> singleOrganisation(owner,kind)).thenCompose(row -> {
+            if (!matchesOrganisation(shown, row) ||
+                (action.equals("war-transport") && !shown.warKey().equals(warKey(row)))) {
+                return CompletableFuture.completedFuture(Result.no("Organisation details changed. Reopen this menu."));
+            }
+            if (action.equals("claims")) {
+                return CompletableFuture.completedFuture(Result.yes("Estate capacity: "+
+                    (text(row,"claimCapacity").isBlank()?"unavailable":text(row,"claimCapacity")+" chunks")+"."));
+            }
+            var wars = array(row,"wars");
+            if (action.equals("wars")) {
+                var names = new ArrayList<String>();
+                for (var entry : wars) names.add(text(entry.getAsJsonObject(),"targetName"));
+                return CompletableFuture.completedFuture(Result.yes(names.isEmpty()?"No current deployments.":String.join(", ",names)));
+            }
+            if (action.equals("war-transport") && warKey(row).isBlank())
+                return CompletableFuture.completedFuture(Result.no("Exactly one current deployment is required for this menu."));
+            var query = action(action.equals("home")?"travel-home":"war-transport");
+            query.addProperty("kind",kind);
+            query.add("id",row.get("id"));
+            query.add("authorityVersion",row.get("authorityVersion"));
+            query.addProperty("requestId",UUID.randomUUID().toString());
+            if (action.equals("war-transport")) query.add("warKeyId",wars.get(0).getAsJsonObject().get("keyId"));
+            return jarvis.organisationAction(player,query).thenApply(response ->
+                response.has("rejectedStatus") ? Result.no(reason(response)) :
+                Result.yes(text(response,"message").isBlank()?"Organisation passage requested.":text(response,"message")));
+        }));
+    }
+
+    static boolean matchesOrganisation(Org shown, JsonObject row) {
+        return shown != null && !shown.id().isBlank() && !shown.revision().isBlank()
+            && shown.id().equals(text(row,"id")) && shown.revision().equals(text(row,"authorityVersion"));
+    }
+
+    private static String warKey(JsonObject row) {
+        var wars = array(row,"wars");
+        return wars.size() == 1 ? text(wars.get(0).getAsJsonObject(),"keyId") : "";
+    }
+
+    private JsonObject singleOrganisation(UUID owner, String kind) throws Exception {
+        String key = switch(kind) {
+            case "clan" -> "clans";
+            case "company" -> "companies";
+            default -> throw new Unavailable();
+        };
+        var rows = array(accepted(jarvis.requestOrganisations(owner)),key);
+        if (rows.size() != 1) throw new IOException("This menu requires exactly one current "+kind+".");
+        return rows.get(0).getAsJsonObject();
+    }
+
+    @Override public CompletableFuture<Refit> refitQuote(Player player) {
+        UUID owner = player.getUniqueId(), world = player.getWorld().getUID(), npc;
+        JsonObject snapshot;
+        try {
+            snapshot = jarvis.refitSnapshot(player);
+            npc = jarvis.starterNpc(player);
+        } catch (RuntimeException noItemOrNpc) {
+            return CompletableFuture.completedFuture(new Refit(false,"Original equipment",Material.ANVIL,
+                List.of(),"Hold your eligible original near Gurney.",null));
+        }
+        var held = player.getInventory().getItemInMainHand();
+        Material material = held.getType();
+        String name = held.hasItemMeta() && held.getItemMeta().hasDisplayName()
+            ? MiniMessage.miniMessage().escapeTags(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(held.getItemMeta().displayName())) : material.name().replace('_',' ');
+        return remote(player, () -> {
+            var list = action("read_refits");
+            list.addProperty("kind","pol");
+            var owners = array(accepted(jarvis.requestQuests(owner,list)),"owners");
+            if (owners.size()!=1) return null;
+            var ownerRecord = owners.get(0).getAsJsonObject();
+            var selected = new JsonObject();
+            selected.add("kind",ownerRecord.get("kind"));
+            selected.add("id",ownerRecord.get("id"));
+            var input = action("prepare_refit");
+            input.addProperty("kind","pol");
+            input.add("owner",selected);
+            input.add("snapshot",snapshot);
+            input.addProperty("npcUuid",npc.toString());
+            input.addProperty("requestId",UUID.randomUUID().toString());
+            input.addProperty("confirmed",true);
+            var permit = accepted(jarvis.requestQuests(owner,input));
+            return Map.entry(input,permit.getAsJsonObject("plan"));
+        }).thenApply(quote -> {
+            if (quote==null) return new Refit(false,name,material,List.of(),
+                "Exactly one authorised workshop is required by this menu.",null);
+            var plan = quote.getValue();
+            var costs = new ArrayList<String>();
+            for(var token : array(plan.getAsJsonObject("consume"),"templates"))
+                costs.add("1 "+display(token.getAsJsonObject(),"id").replace("dr_","").replace('_',' '));
+            var output=plan.getAsJsonObject("output");
+            String note="MK "+display(output,"equipmentMark")+" · "+display(output,"quality").replace('_',' ')+" · valid for 30 seconds";
+            UUID ref=UUID.randomUUID();
+            refitPermits.put(owner,new RefitPermit(ref,world,quote.getKey(),plan.deepCopy(),System.nanoTime()+30_000_000_000L));
+            return new Refit(true,name,material,List.copyOf(costs),note,ref);
+        });
+    }
+
+    @Override public CompletableFuture<Result> refit(Player player, Refit quote) {
+        UUID owner=player.getUniqueId();
+        return once(player, () -> {
+            var permit=refitPermits.get(owner);
+            if(permit==null||!permit.quoteId().equals(quote.quoteId())||
+                !permit.world().equals(player.getWorld().getUID())||System.nanoTime()-permit.deadline()>=0||
+                !matchesRefit(player,permit))
+                return CompletableFuture.completedFuture(Result.no("Refit quote expired or the original item changed."));
+            refitPermits.remove(owner,permit);
+            return remote(player,()->accepted(jarvis.requestQuests(owner,permit.request()))).thenApply(issued->{
+                if(System.nanoTime()-permit.deadline()>=0||!matchesRefit(player,permit)||
+                    !permit.plan().equals(issued.get("plan")))
+                    return Result.no("Hold the same original near Gurney and request a new refit.");
+                try {
+                    return jarvis.refitEquipment(player,issued)?Result.yes("Original equipment upgraded."):
+                        Result.no("This refit was already processed.");
+                }catch(Exception failure){return Result.no("The refit was not confirmed.");}
+            });
+        });
+    }
+
+    private boolean matchesRefit(Player player, RefitPermit permit) {
+        try {
+            return permit.request().get("snapshot").equals(jarvis.refitSnapshot(player))&&
+                text(permit.request(),"npcUuid").equals(jarvis.starterNpc(player).toString());
+        }catch(RuntimeException unavailable){return false;}
     }
 
     @Override public CompletableFuture<List<House>> houses(Player player) {
