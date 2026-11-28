@@ -1,5 +1,6 @@
 package com.dunerealms.menus;
 
+import com.dunerealms.jarvis.DunemarkDenomination;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -87,15 +88,15 @@ public interface Backend {
     default CompletableFuture<Account> bankAccount(Player p) { return na(); }
     /** ATM, tab 1. The player taps bills and coins; the menu sends the total. Backend takes the cash and CREATES a new RIA ID worth that amount. */
     record Issued(boolean ok, String message, String riaId) {}
-    default CompletableFuture<Issued> atmCreateRia(Player p, long amountMinor) { return na(); }
+    default CompletableFuture<Issued> atmCreateRia(Player p, List<DunemarkDenomination> pieces) { return na(); }
     /** ATM, tab 2. Look an RIA ID up so the menu can show the amount before payout. Return null/exceptional if unknown. */
     record Voucher(String riaId, long amountMinor, String fromName) {}
     default CompletableFuture<Voucher> atmLookup(Player p, String riaId) { return na(); }
     /** ATM, tab 2. Pay the RIA ID out: toBank=false gives cash, toBank=true credits the player's bank account. One click, no confirmation. */
-    default CompletableFuture<Result> atmRedeem(Player p, String riaId, boolean toBank) { return na(); }
+    default CompletableFuture<Result> atmRedeem(Player p, Voucher voucher, boolean toBank) { return na(); }
     /** Cash withdrawal from the RIA account. The menu builds amountMinor from the bills and coins the player tapped.
      *  The backend debits the account and gives the player that cash (however cash is represented), or returns Result.no (insufficient funds, inventory full...). */
-    default CompletableFuture<Result> bankWithdraw(Player p, long amountMinor) { return na(); }
+    default CompletableFuture<Result> bankWithdraw(Player p, List<DunemarkDenomination> pieces) { return na(); }
     default CompletableFuture<List<Transfer>> bankTransfers(Player p) { return na(); }
     default CompletableFuture<Result> bankSend(Player p, UUID to, long amountMinor) { return na(); }
     default CompletableFuture<Result> bankCancel(Player p, String transferId) { return na(); }

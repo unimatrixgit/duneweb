@@ -62,6 +62,25 @@ public final class JarvisTranslator extends JavaPlugin implements Listener {
     public long exchangePublish(org.bukkit.entity.Player p,JsonObject permit,UUID request,org.bukkit.inventory.ItemStack expected,int slot,int amount,long price)throws Exception{return exchangeInventory.publish(p,permit,request,expected,slot,amount,price,serverKey);}
     public int exchangeCancel(org.bukkit.entity.Player p,JsonObject permit,UUID request,long id)throws Exception{return exchangeInventory.cancel(p,permit,request,id);}
     public int exchangeDeliver(org.bukkit.entity.Player p)throws Exception{var delivered=exchangeInventory.deliver(p);recoverPaidFlight(p);return delivered;}
+    public com.google.gson.JsonArray rihlaDepositPieces(org.bukkit.entity.Player player, java.util.List<DunemarkDenomination> denominations) {
+        var available=new java.util.ArrayList<DunemarkCashCheckpoint.Piece>();
+        for(var item:player.getInventory().getStorageContents()){
+            var piece=DunemarkCashCheckpoint.evidence(item);
+            if(piece!=null)available.add(piece);
+        }
+        var result=new com.google.gson.JsonArray();
+        for(var denomination:denominations){
+            var match=available.stream().filter(piece->piece.denomination()==denomination).findFirst()
+                .orElseThrow(()->new IllegalArgumentException("You do not have all of the selected Dunemark pieces."));
+            available.remove(match);
+            var entry=new JsonObject();
+            entry.addProperty("serial",match.serial().toString());
+            entry.addProperty("denomination",denomination.id());
+            result.add(entry);
+        }
+        return result;
+    }
+
     public void checkpointRihlaCash(org.bukkit.entity.Player player, JsonObject permit) throws Exception {
         exchangeInventory.checkpointDunemarkCash(player,permit);
     }

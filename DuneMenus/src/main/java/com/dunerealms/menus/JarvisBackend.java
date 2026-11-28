@@ -1,5 +1,6 @@
 package com.dunerealms.menus;
 
+import com.dunerealms.jarvis.DunemarkDenomination;
 import com.dunerealms.jarvis.JarvisTranslator;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -83,6 +84,121 @@ final class JarvisBackend implements Backend, Listener {
             pending.remove(id);
             return CompletableFuture.failedFuture(failure);
         }
+    }
+
+    @Override public CompletableFuture<Issued> atmCreateRia(Player player,List<DunemarkDenomination> pieces) {
+        var request=action("cash_prepare");
+        request.addProperty("direction","deposit");
+        try {
+            request.add("pieces",jarvis.rihlaDepositPieces(player,pieces));
+        } catch(IllegalArgumentException missing) {
+            // Allow recovery before checking the inventory again. A prior attempt may already have removed the pieces.
+            request.addProperty("localError",missing.getMessage());
+        }
+        return cashAction(player,request).thenApply(row->{
+            String voucher=number(row,"voucher");
+            return new Issued(!voucher.isEmpty(),voucher.isEmpty()?cashResult(row).message():"Rihla voucher created.",voucher);
+        });
+    }
+
+    @Override public CompletableFuture<Result> bankWithdraw(Player player,List<DunemarkDenomination> pieces) {
+        var request=action("cash_prepare");
+        request.addProperty("direction","withdraw");
+        request.add("pieces",denominations(pieces));
+        return cashAction(player,request).thenApply(JarvisBackend::cashResult);
+    }
+
+    @Override public CompletableFuture<Voucher> atmLookup(Player player,String code) {
+        UUID actor=player.getUniqueId();
+        return remote(player,()->{
+            var request=action("cash_lookup");
+            request.addProperty("voucher",code);
+            var row=accepted(jarvis.requestRihla(actor,request));
+            String voucher=number(row,"voucher");
+            if(!voucher.equals(code))throw new IOException("Rihla voucher changed.");
+            return new Voucher(voucher,money(row,"amountMinor"),"Dunemark cash");
+        });
+    }
+
+    @Override public CompletableFuture<Result> atmRedeem(Player player,Voucher voucher,boolean toBank) {
+        if(toBank){
+            UUID actor=player.getUniqueId();
+            return once(player,()->remote(player,()->{
+                var request=action("cash_redeem_bank");
+                request.addProperty("voucher",voucher.riaId());
+                request.addProperty("requestId",UUID.randomUUID().toString());
+                var row=accepted(jarvis.requestRihla(actor,request));
+                return Result.yes("Credited "+Ui.dm(money(row,"amountMinor"))+" to your Rihla account.");
+            }));
+        }
+        var pieces=change(voucher.amountMinor());
+        if(pieces.isEmpty())return CompletableFuture.completedFuture(Result.no("This voucher does not fit in one inventory."));
+        var request=action("cash_redeem_cash");
+        request.addProperty("direction","withdraw");
+        request.addProperty("voucher",voucher.riaId());
+        request.add("pieces",denominations(pieces));
+        return cashAction(player,request).thenApply(JarvisBackend::cashResult);
+    }
+
+    private CompletableFuture<JsonObject> cashAction(Player player,JsonObject request) {
+        UUID actor=player.getUniqueId();
+        if(!pending.add(actor))return CompletableFuture.failedFuture(new IOException("Your earlier Rihla action is still processing."));
+        return remote(player,()->{
+            var prior=accepted(jarvis.requestRihla(actor,action("cash_pending")));
+            if(yes(prior,"pending"))return prior;
+            if(request.has("localError"))return request;
+            request.addProperty("requestId",UUID.randomUUID().toString());
+            return accepted(jarvis.requestRihla(actor,request));
+        }).thenCompose(permit->{
+            if(permit.has("localError"))return CompletableFuture.completedFuture(permit);
+            if(permit.has("action")){
+                try {
+                    jarvis.checkpointRihlaCash(player,permit);
+                } catch(Exception failure){
+                    // A committed proof can survive a disconnection or an uncertain native response.
+                }
+            }
+            return remote(player,()->{
+                var settle=action("cash_settle");
+                settle.addProperty("requestId",text(permit,"requestId"));
+                var result=accepted(jarvis.requestRihla(actor,settle));
+                if(yes(permit,"pending"))result.addProperty("recovered",true);
+                return result;
+            });
+        }).whenComplete((value,error)->pending.remove(actor));
+    }
+
+    private static JsonArray denominations(List<DunemarkDenomination> pieces) {
+        var result=new JsonArray();
+        for(var piece:pieces)result.add(piece.id());
+        return result;
+    }
+
+    static List<DunemarkDenomination> change(long minor) {
+        var all=java.util.Arrays.stream(DunemarkDenomination.values()).filter(DunemarkDenomination::isCirculating)
+            .sorted(java.util.Comparator.comparingLong(DunemarkDenomination::faceMinor).reversed()).toList();
+        var result=new ArrayList<DunemarkDenomination>();
+        for(var denomination:all){
+            long count=minor/denomination.faceMinor();
+            if(count>36-result.size())return List.of();
+            for(long i=0;i<count;i++)result.add(denomination);
+            minor%=denomination.faceMinor();
+        }
+        return List.copyOf(result);
+    }
+
+    private static Result cashResult(JsonObject result) {
+        if(result.has("localError"))return Result.no(text(result,"localError"));
+        if(text(result,"state").equals("aborted"))return Result.no("The previous unfinished Rihla cash action was released. Select your cash again.");
+        if(!text(result,"state").equals("committed"))return Result.no("Rihla cash was not settled.");
+        String voucher=number(result,"voucher");
+        String prefix=yes(result,"recovered")?"Previous Rihla cash action recovered · ":"Rihla cash settled · ";
+        return Result.yes(prefix+Ui.dm(money(result,"amountMinor"))+(voucher.isEmpty()?".":" · "+voucher+"."));
+    }
+
+    private static String number(JsonObject row,String key){
+        String value=text(row,key);
+        return value.matches("RIA-[A-F0-9]{32}")?value:"";
     }
 
     @Override public CompletableFuture<Account> bankAccount(Player player) {

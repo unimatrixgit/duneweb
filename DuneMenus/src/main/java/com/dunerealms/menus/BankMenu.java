@@ -5,7 +5,7 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /**
- * 6 rows. Left: your private account. Centre: Send RIA, Withdraw cash, Collect transfers.
+ * 6 rows. Left: your private account. Centre: Send money, Withdraw cash, Collect transfers.
  * Right: pending transfers: outgoing ones cancel on click (releases the reservation), incoming ones collect on click.
  */
 final class BankMenu extends Menu {
@@ -23,7 +23,7 @@ final class BankMenu extends Menu {
         for (int i = 0; i < 9; i += 2) put(i, Ui.pane(Material.CYAN_STAINED_GLASS_PANE));
         for (int s : new int[]{12, 14, 21, 23, 30, 32}) put(s, Ui.pane(Material.YELLOW_STAINED_GLASS_PANE));
         back(45);
-        put(13, Ui.item(Material.WRITABLE_BOOK, "<yellow><b>Send RIA</b>", "<gray>Choose an amount, pick a person.", "<gray>Tax: " + Rihla.rateText()),
+        put(13, Ui.item(Material.WRITABLE_BOOK, "<yellow><b>Send money</b>", "<gray>Choose an amount, pick a person.", "<gray>Tax: " + Rihla.rateText()),
                 t -> go(new TransferMenu(plugin, player, this, 10_000)));
         put(22, Ui.item(Material.PAPER, "<green><b>Withdraw cash</b>", "<gray>Take bills and coins from your account"),
                 t -> go(new AtmMenu(plugin, player, this, AtmMenu.Tab.WITHDRAW)));

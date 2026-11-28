@@ -338,7 +338,7 @@ export function createPanel(db,settings={},dependencies={}){
  const gameWars=createGameWarAPI(db,dependencies.bankDatabase||null,settings,{settle:dependencies.bankDatabase&&dependencies.organisationKeys?createClanWarSettlementAdapter(db,dependencies.bankDatabase,dependencies.organisationKeys):null});
  const realmEvents=createRealmEvents(db,dependencies.bankDatabase||null,{origin,isManagedEvent:async id=>!!(dependencies.bankDatabase&&await dependencies.bankDatabase.first('SELECT id FROM jarvis_war_proposals WHERE calendar_event_id=?',[id]))});
  const rihla=createRihlaAPI(db,dependencies.bankDatabase||null);
- const gameRihla=createGameRihlaAPI(db,dependencies.bankDatabase||null,settings);
+ const gameRihla=createGameRihlaAPI(db,dependencies.bankDatabase||null,settings,dependencies.rihla);
  const networkLayouts=createNetworkLayoutAPI(db);
  const rebellionAPI=createRebellionAPI(db,dependencies.rebellionQuests||(dependencies.organisationKeys?createRebellionQuests(db,dependencies.organisationKeys):null),{origin});
  const jarvisManagement=createJarvisManagement(db,dependencies.bankDatabase||null,settings,dependencies.jarvisManagement);

@@ -29,7 +29,7 @@ test('funded notes issue once and only exact committed native surrender creates 
   const plan=await prepare(withdrawal,'withdraw',['note_5','coin_001']);
   assert.equal(plan.amountMinor,'501');
   assert.deepEqual((await prepare(withdrawal,'withdraw',['coin_001','note_5'])).pieces,plan.pieces);
-  await assert.rejects(prepare(next,'deposit',plan.pieces),/unknown, spent or already held/);
+  await assert.rejects(prepare(next,'deposit',plan.pieces,other),/unknown, spent or already held/);
   await assert.rejects(settle(withdrawal),/exact committed native cash receipt/);
   receipts.set(withdrawal,{...nativeReceipt(plan),fingerprint:'forged'});
   await assert.rejects(settle(withdrawal),/exact committed native cash receipt/);
@@ -41,7 +41,7 @@ test('funded notes issue once and only exact committed native surrender creates 
   const surrender=await prepare(deposit,'deposit',plan.pieces);
   assert.equal(surrender.voucher,null);
   assert.equal((await prepare(deposit,'deposit',plan.pieces)).voucher,null);
-  await assert.rejects(prepare(next,'deposit',plan.pieces),/unknown, spent or already held/);
+  await assert.rejects(prepare(next,'deposit',plan.pieces,other),/unknown, spent or already held/);
   await assert.rejects(settle(deposit,other),/unavailable/);
   receipts.set(deposit,nativeReceipt(surrender));
   const issued=await settle(deposit);
@@ -68,6 +68,11 @@ test('funded notes issue once and only exact committed native surrender creates 
   const pickup={direction:'withdraw',voucher:secondVoucher,pieces:['note_5']};
   await assert.rejects(native(other,'cash_redeem_cash',ids[2],{...pickup,pieces:['coin_001']}),/equal the voucher value/);
   const cashPlan=await native(other,'cash_redeem_cash',ids[2],pickup);
+  const pending=await cash(other,{action:'cash_pending',uuid:otherUuid,server});
+  assert.equal(pending.requestId,ids[2]);
+  assert.equal(pending.abort,true);
+  assert.equal((await cash(other,{...lookup,voucher:secondVoucher})).amountMinor,'500');
+  await assert.rejects(cash(actor,{...lookup,uuid,voucher:secondVoucher}),/unavailable/);
   await assert.rejects(native(other,'cash_redeem_bank','10000000-0000-0000-0000-000000000019',{voucher:secondVoucher}),/unavailable/);
   await assert.rejects(native(other,'cash_settle',ids[2]),/exact committed native cash receipt/);
   receipts.set(ids[2],receiptOnSecondPlayer(cashPlan));
@@ -88,6 +93,6 @@ test('funded notes issue once and only exact committed native surrender creates 
   assert.equal(afterAbort.balance_minor,1);
   assert.equal(afterAbort.reserved_minor,0);
   assert.equal((await bank.first('SELECT state FROM ria_cash_pieces WHERE serial=?',[stoppedPlan.pieces[0].serial])).state,'void');
-  await assert.rejects(prepare(next,'deposit',plan.pieces),/unknown, spent or already held/);
+  await assert.rejects(prepare(next,'deposit',plan.pieces,other),/unknown, spent or already held/);
  }finally{bank.close();}
 });

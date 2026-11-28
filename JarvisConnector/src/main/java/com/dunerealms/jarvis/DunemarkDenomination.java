@@ -56,7 +56,7 @@ public enum DunemarkDenomination {
     public int mark() { return mark; }
     public ItemRarity rarity() { return rarity; }
 
-    boolean isCirculating() {
+    public boolean isCirculating() {
         return this != COIN_SILVER && this != COIN_GOLD && faceMinor > 0;
     }
 

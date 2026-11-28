@@ -52,7 +52,8 @@ final class DunemarkCashCheckpoint {
         data.remove(DISPLAY);
         data.set(SERIAL, PersistentDataType.STRING, piece.serial().toString());
         data.set(DENOMINATION, PersistentDataType.STRING, piece.denomination().id());
-        meta.setLore(null);
+        meta.lore(List.of(net.kyori.adventure.text.Component.text("Mk " + piece.denomination().mark())
+            .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)));
         meta.setMaxStackSize(1);
         item.setItemMeta(meta);
         return item;

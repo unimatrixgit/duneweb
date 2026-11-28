@@ -81,6 +81,7 @@ abstract class Menu implements InventoryHolder {
     private boolean available() {
         return switch (id()) {
             case "bank", "atm", "withdraw" -> {
+                if (plugin.getConfig().getBoolean("rihla.enabled", false)) yield true;
                 say(Backend.Result.no("Rihla is currently unavailable in Minecraft."));
                 yield false;
             }

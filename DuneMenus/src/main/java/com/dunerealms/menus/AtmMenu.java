@@ -1,5 +1,7 @@
 package com.dunerealms.menus;
 
+import com.dunerealms.jarvis.DunemarkDenomination;
+import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -14,9 +16,12 @@ final class AtmMenu extends Menu {
     enum Tab { DEPOSIT, REDEEM, WITHDRAW }
     private static final int[] BILLS = {10, 11, 12, 19, 20};
     private static final int[] COINS = {14, 15, 16};
-    private static final Material[] COIN_ICON = {Material.GOLD_NUGGET, Material.IRON_NUGGET, Material.COPPER_INGOT};
+    private static final List<DunemarkDenomination> NOTES = List.of(DunemarkDenomination.NOTE_10, DunemarkDenomination.NOTE_20,
+        DunemarkDenomination.NOTE_50, DunemarkDenomination.NOTE_100, DunemarkDenomination.NOTE_500);
+    private static final List<DunemarkDenomination> COIN_VALUES = List.of(DunemarkDenomination.COIN_050,
+        DunemarkDenomination.COIN_1DM, DunemarkDenomination.COIN_2DM);
     private Tab tab;
-    private long minor = 0;
+    private final List<DunemarkDenomination> selected = new ArrayList<>();
     private String issued;     // RIA ID created by the last deposit
     private String entered;    // RIA ID typed on the Redeem tab
 
@@ -32,11 +37,14 @@ final class AtmMenu extends Menu {
 
     private void tabButton(int slot, Material m, String label, Tab t) {
         var item = Ui.item(m, (tab == t ? "<green><b>" : "<gray>") + label);
-        put(slot, tab == t ? Ui.glow(item) : item, c -> { tab = t; minor = 0; redraw(); });
+        put(slot, tab == t ? Ui.glow(item) : item, c -> { tab = t; selected.clear(); redraw(); });
     }
 
-    private void add(int slot, Material m, String name, long dm) {
-        put(slot, Ui.item(m, name, "<gray>Click to add"), c -> { if (minor + dm * 100 <= 9_999_999_900L) minor += dm * 100; redraw(); });
+    private void add(int slot, DunemarkDenomination denomination) {
+        put(slot, denomination.displayItem(), c -> {
+            if (selected.size() < 36) selected.add(denomination);
+            redraw();
+        });
     }
 
     void draw() {
@@ -50,30 +58,34 @@ final class AtmMenu extends Menu {
     }
 
     private void drawCash() {
+        long minor = selected.stream().mapToLong(DunemarkDenomination::faceMinor).sum();
         boolean dep = tab == Tab.DEPOSIT;
         String verb = dep ? "Deposit" : "Withdraw";
         put(4, Ui.glow(Ui.item(Material.LIGHTNING_ROD, "<aqua><b>" + (minor == 0 ? "Choose bills and coins" : verb + " " + Ui.dm(minor)),
                 minor == 0 ? "<gray>Tap the bills and coins below" : "<gray>Ready")));
         put(9, Ui.item(Material.GREEN_STAINED_GLASS_PANE, "<green><b>Bills"));
         put(13, Ui.item(Material.YELLOW_STAINED_GLASS_PANE, "<gold><b>Coins"));
-        List<Integer> bills = plugin.getConfig().getIntegerList("atm.bills");
-        List<Integer> coins = plugin.getConfig().getIntegerList("atm.coins");
-        for (int i = 0; i < Math.min(BILLS.length, bills.size()); i++) add(BILLS[i], Material.PAPER, "<green>" + bills.get(i) + " DM note", bills.get(i));
-        for (int i = 0; i < Math.min(COINS.length, coins.size()); i++) add(COINS[i], COIN_ICON[i], "<gold>" + coins.get(i) + " DM coin", coins.get(i));
-        put(21, Ui.item(Material.RED_STAINED_GLASS_PANE, "<red><b>Clear"), c -> { minor = 0; redraw(); });
+        for (int i = 0; i < BILLS.length; i++) add(BILLS[i], NOTES.get(i));
+        for (int i = 0; i < COINS.length; i++) add(COINS[i], COIN_VALUES.get(i));
+        put(21, Ui.item(Material.RED_STAINED_GLASS_PANE, "<red><b>Clear"), c -> { selected.clear(); redraw(); });
 
         put(24, minor == 0 ? Ui.item(Material.GRAY_DYE, "<gray>" + verb, "<dark_gray>Choose bills and coins first")
                            : Ui.glow(Ui.item(dep ? Material.EMERALD : Material.GOLD_INGOT, "<green><b>" + verb + " " + Ui.dm(minor),
                                    dep ? "<gray>Creates a new RIA ID" : "<gray>From your bank account")),
                 c -> {
                     if (minor <= 0) return;
-                    long amt = minor; minor = 0;
-                    if (dep) load(backend().atmCreateRia(player, amt), r -> {
-                        player.sendMessage(Ui.text((r.ok() ? "<green>" : "<red>") + r.message()));
-                        if (r.ok()) issued = r.riaId();
+                    var pieces = List.copyOf(selected);
+
+                    if (dep) load(backend().atmCreateRia(player, pieces), r -> {
+                        say(new Backend.Result(r.ok(), r.message()));
+                        if (r.ok()) { issued = r.riaId(); selected.clear(); }
                         redraw();
                     });
-                    else act(backend().bankWithdraw(player, amt));
+                    else load(backend().bankWithdraw(player, pieces), r -> {
+                        say(r);
+                        if (r.ok()) selected.clear();
+                        redraw();
+                    });
                 });
 
         // framed ID box
@@ -95,7 +107,7 @@ final class AtmMenu extends Menu {
         put(13, Ui.item(Material.WRITABLE_BOOK, entered == null ? "<yellow><b>Type RIA ID" : "<yellow><b>Change RIA ID",
                 "<gray>Click, then type it in chat"), c -> {
             end();
-            ChatPrompt.ask(player, "<gold>Type the RIA ID in chat:", text -> { if (text != null) entered = text; open(); });
+            ChatPrompt.ask(player, "<gold>Type the RIA ID in chat:", text -> { if (text != null && text.matches("RIA-[A-F0-9]{32}")) entered = text; open(); });
         });
         for (int s : new int[]{28, 30}) put(s, Ui.pane(Material.YELLOW_STAINED_GLASS_PANE));
         put(29, Ui.item(Material.NAME_TAG, "<gold><b>RIA ID", entered == null ? "<dark_gray>Nothing entered yet" : "<white>" + entered));
@@ -107,9 +119,9 @@ final class AtmMenu extends Menu {
             if (v == null) { put(22, Ui.item(Material.BARRIER, "<red>RIA ID not found")); return; }
             put(22, Ui.glow(Ui.item(Material.GOLD_BLOCK, "<gold><b>" + Ui.dm(v.amountMinor()), "<gray>From: <white>" + v.fromName())));
             put(24, Ui.glow(Ui.item(Material.GOLD_INGOT, "<green><b>Take as cash", "<gray>Bills and coins in your inventory")),
-                    c -> load(backend().atmRedeem(player, id, false), r -> { say(r); if (r.ok()) entered = null; redraw(); }));
+                    c -> load(backend().atmRedeem(player, v, false), r -> { say(r); if (r.ok()) entered = null; redraw(); }));
             put(26, Ui.glow(Ui.item(Material.ENDER_CHEST, "<aqua><b>Send to my bank", "<gray>Credited to your account")),
-                    c -> load(backend().atmRedeem(player, id, true), r -> { say(r); if (r.ok()) entered = null; redraw(); }));
+                    c -> load(backend().atmRedeem(player, v, true), r -> { say(r); if (r.ok()) entered = null; redraw(); }));
         });
     }
 }

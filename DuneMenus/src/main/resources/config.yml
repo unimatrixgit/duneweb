@@ -8,6 +8,5 @@ resource-pack:
   logo-in-title: false # true = draw the DuneRealms logo glyph in every chest-menu title (needs the pack in /resourcepack)
   font: "dunerealms:menu"
 
-atm:
-  bills: [10, 20, 50, 100, 500]   # whole DM, up to 5 shown
-  coins: [1, 5, 10]               # whole DM, up to 3 shown
+rihla:
+  enabled: false      # Use after the central Rihla services are configured and verified.
