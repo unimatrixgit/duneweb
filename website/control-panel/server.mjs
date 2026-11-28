@@ -94,7 +94,7 @@ import {VALIDATION_CASE_SCHEMA,createKeyValidation} from '../node/jarvis-key-val
 import {ensureJarvisIdentity} from '../node/jarvis-identity-provision.mjs';
 import {reconcileCrysknifeCompany} from '../node/crysknife-company.mjs';
 import {createRealmEvents} from '../node/jarvis-events.mjs';
-import {createRihlaAPI,ensureRihlaAccount,provisionRihlaAccounts} from '../node/rihla.mjs';
+import {createGameRihlaAPI,createRihlaAPI,ensureRihlaAccount,provisionRihlaAccounts} from '../node/rihla.mjs';
 import {NETWORK_LAYOUT_SCHEMA,createNetworkLayoutAPI} from '../node/organisation-network.mjs';
 import {createPoliticalActions} from '../node/political-actions.mjs';
 import {createOfficeAuctionRuntime,initializeOfficeAuctionRuntime} from '../node/office-auction-runtime.mjs';
@@ -338,6 +338,7 @@ export function createPanel(db,settings={},dependencies={}){
  const gameWars=createGameWarAPI(db,dependencies.bankDatabase||null,settings,{settle:dependencies.bankDatabase&&dependencies.organisationKeys?createClanWarSettlementAdapter(db,dependencies.bankDatabase,dependencies.organisationKeys):null});
  const realmEvents=createRealmEvents(db,dependencies.bankDatabase||null,{origin,isManagedEvent:async id=>!!(dependencies.bankDatabase&&await dependencies.bankDatabase.first('SELECT id FROM jarvis_war_proposals WHERE calendar_event_id=?',[id]))});
  const rihla=createRihlaAPI(db,dependencies.bankDatabase||null);
+ const gameRihla=createGameRihlaAPI(db,dependencies.bankDatabase||null,settings);
  const networkLayouts=createNetworkLayoutAPI(db);
  const rebellionAPI=createRebellionAPI(db,dependencies.rebellionQuests||(dependencies.organisationKeys?createRebellionQuests(db,dependencies.organisationKeys):null),{origin});
  const jarvisManagement=createJarvisManagement(db,dependencies.bankDatabase||null,settings,dependencies.jarvisManagement);
@@ -418,6 +419,7 @@ export function createPanel(db,settings={},dependencies={}){
   if(path==='/internal/game/home-relocation')return homeRelocation.cleanupAPI(request);
   if(path==='/internal/game/guild')return gameGuild(request);
   if(path==='/internal/game/home')return gameHome(request);
+  if(path==='/internal/game/rihla')return gameRihla(request);
   if(path==='/internal/game/spice')return gameSpice(request);
   if(path==='/internal/game/exchange')return gameExchange(request);
   if(path==='/internal/game/kit-grants')return gameKitGrants(request);
