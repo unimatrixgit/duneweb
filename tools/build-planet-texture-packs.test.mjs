@@ -76,13 +76,17 @@ test('the central pack registers its planet block sprites without replacing exis
  assert.deepEqual(atlas.sources[0],baseSource);
  const sprites=new Set(atlas.sources.map(source=>source.sprite??source.resource));
  for(const [name,bytes] of entries){
-  if(!name.startsWith('assets/dunerealms/models/item/planets/'))continue;
+  if(!/^assets\/dr_[a-z]+\/models\/item\//.test(name))continue;
   const texture=JSON.parse(bytes).textures.all;
-  if(!texture.startsWith('dunerealms:'))continue;
+  if(!texture.startsWith('dr_'))continue;
   assert(sprites.has(texture),'Missing atlas sprite '+texture);
   assert(entries.has('assets/'+texture.replace(':','/textures/')+'.png'),'Missing texture file '+texture);
  }
- for(const planet of ['arrakis','caladan'])assert(sprites.has('dunerealms:planets/'+planet+'/block/stone'));
+ for(const planet of ['arrakis','caladan'])assert(sprites.has('dr_'+planet+':block/stone'));
+ const canonical=JSON.parse(entries.get('assets/dr_arrakis/items/stone.json'));
+ assert.equal(canonical.model.model,'dr_arrakis:item/stone');
+ const legacy=JSON.parse(entries.get('assets/dunerealms/models/item/planets/arrakis/stone.json'));
+ assert.equal(legacy.parent,canonical.model.model);
  assert.deepEqual(centralPackEntries(entries).get(atlasPath),entries.get(atlasPath));
 });
 
@@ -112,7 +116,7 @@ test('the central builder preserves compatible common runtime assets and leaves 
  const entries=centralPackEntries(base);
  for(const name of inherited)assert.deepEqual(entries.get(name),base.get(name),name);
  assert(!entries.has('assets/minecraft/textures/block/stone.png'));
- assert(entries.has('assets/dunerealms/textures/planets/arrakis/block/stone.png'));
+ assert(entries.has('assets/dr_arrakis/textures/block/stone.png'));
 });
 
 test('central generated licence text has identical ZIP bytes for Windows and LF inputs',()=>{
