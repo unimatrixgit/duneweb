@@ -180,31 +180,14 @@ abstract class Menu implements InventoryHolder {
         if (mode == Mode.FULLSCREEN) {
             FullscreenProvider provider = plugin.fullscreen();
             boolean ok = provider != null && provider.open(player,
-                    new FullscreenProvider.Screen(id(), title(), subtitle(), cards, info),
+                    new FullscreenProvider.Screen(id(), title(), subtitle(), cards, info,
+                            java.util.Arrays.stream(inv.getContents()).map(i -> i == null ? null : i.clone()).toArray(ItemStack[]::new)),
                     select, close);
             if (ok) return;
-            List<io.papermc.paper.registry.data.dialog.ActionButton> choices = new ArrayList<>();
-            for (Card card : cards) {
-                choices.add(dialogButton(card.title(), String.join("\n", card.lore()), () -> select.accept(card.slot())));
-            }
-            choices.add(dialogButton("Close", "", close));
-            String content = java.util.stream.Stream.concat(java.util.stream.Stream.of(subtitle()), info.stream())
-                    .filter(line -> !line.isBlank()).collect(java.util.stream.Collectors.joining("\n"));
-            player.showDialog(io.papermc.paper.dialog.Dialog.create(builder -> builder.empty()
-                    .base(io.papermc.paper.registry.data.dialog.DialogBase.builder(Component.text(title()))
-                            .body(List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(Component.text(content)))).build())
-                    .type(io.papermc.paper.registry.data.dialog.type.DialogType.multiAction(choices).build())));
+            player.sendMessage(Component.text("The menu artwork is unavailable. Please reconnect after the resource pack loads."));
+            closed();
             return;
         }
         Bedrock.show(plugin, player, title(), subtitle(), info, cards, select, close);
     }
-    private io.papermc.paper.registry.data.dialog.ActionButton dialogButton(String label, String hint, Runnable action) {
-        return io.papermc.paper.registry.data.dialog.ActionButton.builder(Component.text(label))
-                .tooltip(Component.text(hint))
-                .action(io.papermc.paper.registry.data.dialog.action.DialogAction.customClick((view, viewer) -> {
-                    if (player.equals(viewer)) Bukkit.getScheduler().runTask(plugin, action);
-                }, net.kyori.adventure.text.event.ClickCallback.Options.builder().uses(1)
-                        .lifetime(java.time.Duration.ofMinutes(5)).build())).build();
-    }
-
 }

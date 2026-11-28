@@ -57,6 +57,11 @@ public final class DuneMenusPlugin extends DuneServicesPlugin implements TabExec
         getLogger().info("Backend: " + backend.getClass().getSimpleName());
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
         getServer().getPluginManager().registerEvents(new ChatPrompt(this), this);
+        if (getConfig().getBoolean("fullscreen.enabled", true)) {
+            glyphChest = new GlyphChestProvider(this);
+            getServer().getPluginManager().registerEvents(glyphChest, this);
+            getServer().getServicesManager().register(FullscreenProvider.class, glyphChest, this, org.bukkit.plugin.ServicePriority.Normal);
+        }
         getCommand("dm").setExecutor(this);
         getCommand("dm").setTabCompleter(this);
         getServer().getScheduler().runTask(this, () -> nativeRoutes = new NativeMenuRoutes(this));
@@ -67,6 +72,7 @@ public final class DuneMenusPlugin extends DuneServicesPlugin implements TabExec
         super.onDisable();
     }
 
+    private GlyphChestProvider glyphChest;
     Backend backend() { return backend; }
 
     @Override
@@ -150,6 +156,11 @@ public final class DuneMenusPlugin extends DuneServicesPlugin implements TabExec
         }
         if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
         if (!p.hasPermission("dunemenus.use")) { p.sendMessage("No permission."); return true; }
+        if (a.length == 1 && a[0].equalsIgnoreCase("calibrate")) {
+            if (!p.hasPermission("dunemenus.admin")) { p.sendMessage("No permission."); return true; }
+            if (glyphChest == null) p.sendMessage("fullscreen.enabled is false."); else glyphChest.calibrate(p);
+            return true;
+        }
         if (a.length == 1 && a[0].equalsIgnoreCase("item")) {
             p.sendMessage(backend().claimCodex(p).message());
             return true;
@@ -173,7 +184,7 @@ public final class DuneMenusPlugin extends DuneServicesPlugin implements TabExec
     @Override
     public List<String> onTabComplete(CommandSender s, Command c, String l, String[] a) {
         if (a.length != 1) return List.of();
-        return java.util.stream.Stream.concat(IDS.stream(), java.util.stream.Stream.of("reload"))
+        return java.util.stream.Stream.concat(IDS.stream(), java.util.stream.Stream.of("reload", "calibrate"))
                 .filter(x -> x.startsWith(a[0].toLowerCase())).toList();
     }
 }

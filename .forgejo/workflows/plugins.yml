@@ -62,30 +62,11 @@ jobs:
           set -euo pipefail
           gradle --no-daemon -p DuneMenus test jar
           mkdir -p dunemenus-artifacts
-          cp DuneMenus/build/libs/DuneMenus.jar dunemenus-artifacts/
+          python3 tools/build-dunemenus-release.py dunemenus-artifacts
           printf '%s\n' "$(git rev-parse HEAD)" > dunemenus-artifacts/SOURCE_COMMIT
           (cd dunemenus-artifacts && sha256sum -- DuneMenus.jar SOURCE_COMMIT > SHA256SUMS)
       - uses: actions/upload-artifact@v3
         with:
           name: ${{ github.repository == 'dev/MC' && 'DuneMenus-Development' || 'DuneMenus' }}
           path: dunemenus-artifacts/
-          if-no-files-found: error
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
-      - name: Build optional Paper 26.2 fullscreen provider
-        shell: bash
-        run: |
-          set -euo pipefail
-          gradle --no-daemon -p DuneFullscreenPaper test jar
-          mkdir -p fullscreen-artifacts
-          cp DuneFullscreenPaper/build/libs/DuneFullscreenPaper.jar fullscreen-artifacts/
-          printf '%s\n' "$(git rev-parse HEAD)" > fullscreen-artifacts/SOURCE_COMMIT
-          (cd fullscreen-artifacts && sha256sum -- DuneFullscreenPaper.jar SOURCE_COMMIT > SHA256SUMS)
-      - uses: actions/upload-artifact@v3
-        with:
-          name: DuneRealms-Fullscreen-Paper-Development
-          path: fullscreen-artifacts/
           if-no-files-found: error

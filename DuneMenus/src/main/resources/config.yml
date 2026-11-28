@@ -2,7 +2,7 @@ bedrock:
   forms: true          # Floodgate players get native forms built from the same menus
 
 fullscreen:
-  enabled: false       # true = use a registered FullscreenProvider service (see docs/FULLSCREEN.md)
+  enabled: true        # DuneRealms painted full-screen menus (GlyphChestProvider). Needs the gui pack; run /dm calibrate once.
 
 resource-pack:
   logo-in-title: false # true = draw the DuneRealms logo glyph in every chest-menu title (needs the pack in /resourcepack)

@@ -22,7 +22,7 @@ final class QuestMenus implements Listener {
  private final Map<UUID,UUID> pending=new HashMap<>();
  private final Map<UUID,PolQuestNpc.Role> roleScope=new HashMap<>();
  private static final class Panel implements DuneMenuInventory {
-  final UUID owner;final GuiSession gate;final Map<Integer,Runnable> actions=new HashMap<>();final List<BedrockForms.Choice> choices=new ArrayList<>();final List<String> descriptionNotes=new ArrayList<>();final Inventory inventory;final String title;DecisionsViewTransport.Style nativeStyle;String description="Your current J.A.R.V.I.S. mission journal";
+  final UUID owner;final GuiSession gate;final Map<Integer,Runnable> actions=new HashMap<>();final List<BedrockForms.Choice> choices=new ArrayList<>();final List<String> descriptionNotes=new ArrayList<>();final Inventory inventory;final String title;String description="Your current J.A.R.V.I.S. mission journal";
   Panel(Player p,String title){owner=p.getUniqueId();gate=new GuiSession(owner);this.title=title;inventory=Bukkit.createInventory(this,54,Component.text(title,NamedTextColor.GOLD));}
   public Inventory getInventory(){return inventory;}
  }
@@ -35,12 +35,10 @@ final class QuestMenus implements Listener {
  private Panel panel(Player p,String title){var screen=new Panel(p,title);var filler=new ItemStack(Material.GRAY_STAINED_GLASS_PANE);var meta=filler.getItemMeta();meta.displayName(Component.empty());filler.setItemMeta(meta);for(int i=0;i<54;i++)screen.inventory.setItem(i,filler);return screen;}
  private Panel journalPanel(Player player,String title){
   var screen=panel(player,title);
-  screen.nativeStyle=DecisionsViewTransport.Style.JOURNAL;
   return screen;
  }
  private Panel equipmentPanel(Player player,String title){
   var screen=panel(player,title);
-  screen.nativeStyle=DecisionsViewTransport.Style.WORKSHOP;
   return screen;
  }
  private void put(Panel panel,int slot,String title,String description,Material material,Runnable action){
@@ -310,22 +308,6 @@ final class QuestMenus implements Listener {
    show(p,screen);
   },true);
  }
- private boolean showDevelopmentView(Player player,Panel screen){
-  boolean decisions=screen.title.startsWith("NPC dashboard decision · ");
-  boolean quests=screen.title.startsWith("NPC dashboard · ")||screen.title.startsWith("NPC turn-in · ")||
-      screen.title.startsWith("NPC next quest · ");
-  boolean detail=screen.title.startsWith("NPC turn-in decision · ")||screen.title.startsWith("NPC next quest decision · ");
-  if(!decisions&&!detail&&!quests&&screen.nativeStyle==null)return false;
-  String setting=decisions||detail?"development.fullscreen-decisions-viewers":"development.fullscreen-quest-viewers";
-  String dialogue=screen.description;
-  for(int index=screen.descriptionNotes.size()-1;index>=0;index--){
-   String note=screen.descriptionNotes.get(index);
-   if(dialogue.endsWith(note))dialogue=dialogue.substring(0,dialogue.length()-note.length());
-  }
-  return NativeMenus.show(plugin,player,setting,screen.title,dialogue,screen.inventory,screen.actions,screen.gate,
-      detail?DecisionsViewTransport.Style.DECISION_DETAIL:
-      screen.nativeStyle==null?DecisionsViewTransport.Style.AUTO:screen.nativeStyle,null);
- }
  private void decisionWebsite(Player p){decisionWebsite(p,null);}
  private void decisionWebsite(Player p,String decision){p.closeInventory();String url="https://clans.dunerealms.com/#quests/quests?xp=pol&view=decisions";if(decision!=null&&decision.matches("[A-Z0-9-]{1,32}"))url+="&decision="+decision;p.sendMessage(Component.text("Review POL decisions on the website →",NamedTextColor.GOLD).clickEvent(ClickEvent.openUrl(url)));}
  private void roleDecisionDetails(Player p,JsonObject contact,PolQuestNpc.Role role,JsonObject row,String account,String parameter){var screen=panel(p,"NPC turn-in decision · "+role.name());screen.description=dialogue(row,"introduction","");roleAvatar(screen,contact,role);String kind=text(row,"kind","");String fee=text(row,"feeMinor","0");String amount;try{amount=new java.math.BigDecimal(fee).movePointLeft(2).toPlainString()+" DM";}catch(NumberFormatException invalid){amount="—";}put(screen,13,text(row,"title","Decision"),"Required Reputation: "+text(row,"level","—")+"\nBase cost: "+amount+"\nAward: "+text(row,"reputation","—")+" Reputation",Material.BOOK,null);
@@ -420,7 +402,6 @@ final class QuestMenus implements Listener {
  private void details(Player p,String kind,JsonObject data,String branch,int page,JsonObject row){
   var role=roleScope.get(p.getUniqueId());var screen=role!=null&&kind.equals("pol")?panel(p,"NPC turn-in · "+role.name()):journalPanel(p,"Quest dossier");
   if(kind.equals("personal")&&Set.of("S1-H-01","S1-H-02").contains(text(row,"id","")))
-   screen.nativeStyle=DecisionsViewTransport.Style.WORKSHOP;
   if(role!=null&&kind.equals("pol")){screen.description=yes(row,"canClaim")?dialogue(row,"turnIn",""):dialogue(row,"context","");roleAvatar(screen,data,role);}String title=text(row,"title","Quest"),state=text(row,"state","Pending"),description=text(row,"objective","Complete the verified objective.")+"\nProgress: "+text(row,"progress","0")+" / "+text(row,"target","0")+"\nState: "+state+"\n"+(kind.equals("pol")?"Reputation: ":"XP: ")+text(row,"xp","Not configured");
   if(row.has("personalXP")&&!row.get("personalXP").isJsonNull())description+="\nBase Personal XP: "+row.get("personalXP").getAsInt();if(row.has("baseDMMinor")&&!row.get("baseDMMinor").isJsonNull())description+="\nBase funded reward: "+String.format(Locale.ROOT,"%.2f DM",row.get("baseDMMinor").getAsLong()/100.0);
   put(screen,13,title,description,website(row)?Material.WRITABLE_BOOK:Material.LIGHT_BLUE_DYE,null);

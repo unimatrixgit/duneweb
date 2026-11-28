@@ -22,7 +22,7 @@ final class OrganisationMenus implements Listener {
 
 
  private static final class Panel implements DuneMenuInventory {
-  final UUID owner;final GuiSession gate;final Map<Integer,Runnable> actions=new HashMap<>();final Set<Integer> nativeReadOnly=new HashSet<>();final Map<Integer,BedrockForms.Choice> choices=new TreeMap<>();String title;String nativeSetting;DecisionsViewTransport.Style nativeStyle;boolean artwork;Inventory inventory;MenuDocument.Branding branding;
+  final UUID owner;final GuiSession gate;final Map<Integer,Runnable> actions=new HashMap<>();final Set<Integer> nativeReadOnly=new HashSet<>();final Map<Integer,BedrockForms.Choice> choices=new TreeMap<>();String title;String nativeSetting;DecisionsViewTransport.Style nativeStyle;boolean artwork;Inventory inventory;
   Panel(Player p){owner=p.getUniqueId();gate=new GuiSession(owner);}
   public Inventory getInventory(){return inventory;}
  }
@@ -133,7 +133,6 @@ final class OrganisationMenus implements Listener {
   String logo=identity.has("logoPng")&&!identity.get("logoPng").isJsonNull()?identity.get("logoPng").getAsString():"";
   var advisor=identity.has("mentat")&&identity.get("mentat").isJsonObject()?identity.getAsJsonObject("mentat"):null;
   String advisorName=advisor==null?"":advisor.get("name").getAsString();
-  panel.branding=new MenuDocument.Branding(logo,advisorName,advisor==null?-1:advisor.get("portrait").getAsInt());
   int count=row.has("members")?row.getAsJsonArray("members").size():1;String role=manage?"Leader / manager":"Member";
   JsonObject home=row.has("homeBlock")&&!row.get("homeBlock").isJsonNull()?row.getAsJsonObject("homeBlock"):null;
   String homeText=home==null?"Not set":home.get("worldName").getAsString();

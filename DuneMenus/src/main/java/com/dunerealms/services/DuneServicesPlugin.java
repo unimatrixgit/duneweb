@@ -41,7 +41,7 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
  public void warObjective(Player player,JsonObject target,Runnable capture){if(!Bukkit.isPrimaryThread()||!isEnabled())throw new IllegalStateException("Open objectives on the server thread");organisations.warObjective(player,target,capture);}
  private HouseBridge bridge;
  private OrganisationMenus organisations;
- private MCGUIMenus modernMenus;
+
  private EcologyArtwork ecologyArtwork;
  private QuestMenus quests;
  private WarMenus warMenus;
@@ -89,7 +89,7 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
 
   organisations=new OrganisationMenus(this,bridge,p->fetch(p,null,0,null,data->mentat(p,data)),p->openGuild(p,null),p->fetch(p,null,0,null,data->select(p,data,null)),p->quests.open(p),p->quests.openDecisions(p,0),p->exchange.open(p),p->spice.open(p),p->guiPackLoaded.contains(p.getUniqueId()));
   registrar=new NamespacedKey("dunerealmsgui","house_registrar");
-  modernMenus=new MCGUIMenus(this);
+
   ecologyArtwork=new EcologyArtwork(this);
   proxyPacks=new ProxyPackBridge(this,this::receiveProxyArtworkStatus);
   new PlanetTexturePacks(this,proxyPacks);
@@ -106,7 +106,7 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
   Bukkit.getScheduler().runTaskTimer(this,()->{for(Player p:Bukkit.getOnlinePlayers()){refreshSidebar(p);}},80L,600L);
   getLogger().info("House selector and Mentat screens enabled; central J.A.R.V.I.S. bridge; no Core/Lobby replacement.");
  }
- @Override public void onDisable(){if(modernMenus!=null)modernMenus.close();if(nameplates!=null)nameplates.close();if(exchange!=null)exchange.close();if(quests!=null)quests.close();requests.clear();records.clear();bookings.clear();boarding.clear();if(guild!=null)guild.close();GuiSession.clear();if(sidebar!=null)sidebar.clear();for(var controller:detached.values())try{controller.restore();}catch(ReflectiveOperationException ignored){}detached.clear();if(departure!=null)departure.removeAll();for(Player p:Bukkit.getOnlinePlayers())if(p.getOpenInventory().getTopInventory().getHolder() instanceof Screen)p.closeInventory();}
+ @Override public void onDisable(){if(nameplates!=null)nameplates.close();if(exchange!=null)exchange.close();if(quests!=null)quests.close();requests.clear();records.clear();bookings.clear();boarding.clear();if(guild!=null)guild.close();GuiSession.clear();if(sidebar!=null)sidebar.clear();for(var controller:detached.values())try{controller.restore();}catch(ReflectiveOperationException ignored){}detached.clear();if(departure!=null)departure.removeAll();for(Player p:Bukkit.getOnlinePlayers())if(p.getOpenInventory().getTopInventory().getHolder() instanceof Screen)p.closeInventory();}
  private boolean lobby(Player p){return p.getWorld().getName().equals("guild_lobby");}
  @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
   if(sender instanceof Player player&&args.length==0){
@@ -267,7 +267,7 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
   if(!p.isOnline()||BedrockForms.isBedrock(p))return;
   if(proxyPacks.ownsCommon()){
    proxyPacks.requestStatus(p);
-   if(lobby(p)){MCGUIMenus.offerPack(p);ecologyArtwork.offer(p);}
+   if(lobby(p)){ecologyArtwork.offer(p);}
    return;
   }
   var pack=guiPack(p);
@@ -276,7 +276,7 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
   // Replace only the network pack, never the separately managed planet pack.
   offeredGuiPacks.put(p.getUniqueId(),pack);
   p.addResourcePack(NetworkArtworkPolicy.PACK_ID,pack.url(),java.util.HexFormat.of().parseHex(pack.hash()),"DuneRealms menus and item artwork",true);
-  if(lobby(p)){MCGUIMenus.offerPack(p);ecologyArtwork.offer(p);}
+  if(lobby(p)){ecologyArtwork.offer(p);}
  }
  @EventHandler public void join(PlayerJoinEvent e){Bukkit.getScheduler().runTaskLater(this,()->{
   Player p=e.getPlayer();if(!p.isOnline())return;
@@ -352,10 +352,10 @@ public abstract class DuneServicesPlugin extends JavaPlugin implements Listener,
  public void protectMenuPlayer(org.bukkit.event.entity.EntityDamageEvent event){
   if(event.getEntity() instanceof Player player&&(
     player.getOpenInventory().getTopInventory().getHolder() instanceof DuneMenuInventory||
-    MCGUIMenus.isOpen(player)||GuiSession.hasVisibleForm(player.getUniqueId(),player.getWorld().getUID())))event.setCancelled(true);
+    GuiSession.hasVisibleForm(player.getUniqueId(),player.getWorld().getUID())))event.setCancelled(true);
  }
  @EventHandler public void close(InventoryCloseEvent e){if(e.getInventory().getHolder() instanceof Screen s)s.gate.expire();}
- @EventHandler public void quit(PlayerQuitEvent e){GuiSession.expire(e.getPlayer().getUniqueId());MCGUIMenus.forget(e.getPlayer().getUniqueId());guiPackLoaded.remove(e.getPlayer().getUniqueId());offeredGuiPacks.remove(e.getPlayer().getUniqueId());bookings.cancel(e.getPlayer().getUniqueId());boarding.remove(e.getPlayer().getUniqueId());requests.remove(e.getPlayer().getUniqueId());records.remove(e.getPlayer().getUniqueId());sidebar.hide(e.getPlayer());departure.removePlayer(e.getPlayer());}
+ @EventHandler public void quit(PlayerQuitEvent e){GuiSession.expire(e.getPlayer().getUniqueId());guiPackLoaded.remove(e.getPlayer().getUniqueId());offeredGuiPacks.remove(e.getPlayer().getUniqueId());bookings.cancel(e.getPlayer().getUniqueId());boarding.remove(e.getPlayer().getUniqueId());requests.remove(e.getPlayer().getUniqueId());records.remove(e.getPlayer().getUniqueId());sidebar.hide(e.getPlayer());departure.removePlayer(e.getPlayer());}
  private void ensureRegistrar(){World world=Bukkit.getWorld("guild_lobby");if(world==null)return;Location at=world.getSpawnLocation().clone().add(2,0,0);at.getChunk().load();
   for(Entity entity:world.getEntities())if(entity.getPersistentDataContainer().has(registrar,PersistentDataType.BYTE))return;
   Villager npc=world.spawn(at,Villager.class);npc.setAI(false);npc.setInvulnerable(true);npc.setPersistent(true);npc.setSilent(true);npc.setCollidable(false);npc.setProfession(Villager.Profession.LIBRARIAN);npc.customName(Component.text("House Registrar · Choose your House",NamedTextColor.GOLD));npc.setCustomNameVisible(true);npc.getPersistentDataContainer().set(registrar,PersistentDataType.BYTE,(byte)1);
