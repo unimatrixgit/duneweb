@@ -38,7 +38,7 @@ final class BankMenu extends Menu {
             put(29, Ui.item(Material.IRON_BARS, "<gray>Reserved for transfers", "<white>" + Ui.dm(a.reservedMinor()), "<dark_gray>Amount plus tax, until collected"));
             var collect = Ui.item(Material.CHEST, "<green><b>Collect transfers", "<gray>Waiting: <gold>" + Ui.dm(a.collectableMinor()),
                     a.collectableMinor() > 0 ? "<yellow>Click to collect everything" : "<dark_gray>Nothing waiting");
-            put(31, a.collectableMinor() > 0 ? Ui.glow(collect) : collect, t -> act(backend().bankCollect(player, -1)));
+            put(31, a.collectableMinor() > 0 ? Ui.glow(collect) : collect, t -> act(backend().bankCollect(player, null)));
         });
         load(backend().bankTransfers(player), list -> {
             for (int i = 0; i < Math.min(LIST.length, list.size()); i++) row(LIST[i], list.get(i));

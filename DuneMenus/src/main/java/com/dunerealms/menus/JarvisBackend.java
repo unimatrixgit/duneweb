@@ -28,11 +28,13 @@ final class JarvisBackend implements Backend, Listener {
     private final JavaPlugin plugin;
     private final JarvisTranslator jarvis;
     private final Set<UUID> pending = new HashSet<>();
+    private final Map<UUID,RihlaSend> rihlaSends = new HashMap<>();
     private final Map<UUID, Purchase> retries = new HashMap<>();
     private final Map<UUID,UUID> guildBookings = new HashMap<>();
     private final Map<UUID,RefitPermit> refitPermits = new HashMap<>();
     private final Map<UUID,WarDraft> warDrafts = new HashMap<>();
 
+    private record RihlaSend(UUID recipient, long minor, UUID reference) {}
     private record Purchase(Listing offer, int amount, UUID reference) {}
     private record RefitPermit(UUID quoteId, UUID world, JsonObject request, JsonObject plan, long deadline) {}
     private record WarDraft(UUID token, JsonObject snapshot, List<String> selected) {}
@@ -81,6 +83,94 @@ final class JarvisBackend implements Backend, Listener {
             pending.remove(id);
             return CompletableFuture.failedFuture(failure);
         }
+    }
+
+    @Override public CompletableFuture<Account> bankAccount(Player player) {
+        UUID actor=player.getUniqueId();
+        return remote(player,()->{
+            var state=accepted(jarvis.requestRihla(actor,action("read")));
+            return new Account(text(state,"accountNo"),money(state,"balanceMinor"),
+                money(state,"reservedMinor"),money(state,"collectableMinor"));
+        });
+    }
+
+    @Override public CompletableFuture<List<Transfer>> bankTransfers(Player player) {
+        UUID actor=player.getUniqueId();
+        return remote(player,()->{
+            var state=accepted(jarvis.requestRihla(actor,action("read")));
+            var history=new ArrayList<Transfer>();
+            for(var value:array(state,"transfers")){
+                var row=value.getAsJsonObject();
+                if(!text(row,"state").equals("created"))continue;
+                var direction=switch(text(row,"direction")){
+                    case "sent" -> "OUT";
+                    case "received" -> "IN";
+                    default -> throw new IOException("Invalid Rihla transfer direction.");
+                };
+                var date=Instant.ofEpochMilli(row.get("createdAt").getAsLong()).toString().substring(0,10);
+                history.add(new Transfer(text(row,"number"),direction,display(row,"counterparty"),
+                    money(row,"amountMinor"),money(row,"taxMinor"),date));
+            }
+            return List.copyOf(history);
+        });
+    }
+
+    @Override public CompletableFuture<Result> bankSend(Player player,UUID recipient,long amountMinor) {
+        UUID actor=player.getUniqueId();
+        if(amountMinor<=0||amountMinor>Long.MAX_VALUE/10)return CompletableFuture.completedFuture(Result.no("Invalid Rihla amount."));
+        return once(player,()->{
+            RihlaSend request=rihlaSends.computeIfAbsent(actor,id->new RihlaSend(recipient,amountMinor,UUID.randomUUID()));
+            if(!request.recipient().equals(recipient)||request.minor()!=amountMinor)
+                return CompletableFuture.completedFuture(Result.no("Retry the previous Rihla amount and recipient first."));
+            return remote(player,()->{
+                var quote=action("quote");
+                quote.addProperty("recipientUuid",recipient.toString());
+                quote.addProperty("amount",java.math.BigDecimal.valueOf(amountMinor,2).toPlainString());
+                var terms=jarvis.requestRihla(actor,quote);
+                if(terms.has("rejectedStatus"))return Result.no(reason(terms));
+                if(money(terms,"amountMinor")!=amountMinor||money(terms,"taxMinor")!=Rihla.tax(amountMinor)||
+                    money(terms,"totalMinor")!=Rihla.total(amountMinor))
+                    return Result.no("The centrally quoted terms changed. Reopen the Rihla menu.");
+                var submit=quote.deepCopy();
+                submit.addProperty("action","create");
+                submit.addProperty("requestId",request.reference().toString());
+                submit.addProperty("quoteReference",text(terms,"quoteReference"));
+                var response=jarvis.requestRihla(actor,submit);
+                if(response.has("rejectedStatus"))return Result.no(reason(response));
+                return Result.yes("Rihla transfer "+text(response,"number")+" · "+text(response,"state")+".");
+            }).thenApply(result->{
+                rihlaSends.remove(actor,request);
+                return result;
+            });
+        });
+    }
+
+    @Override public CompletableFuture<Result> bankCancel(Player player,String number) {
+        return rihlaTransfer(player,"cancel",number);
+    }
+
+    @Override public CompletableFuture<Result> bankCollect(Player player,String number) {
+        return rihlaTransfer(player,number==null?"collectAll":"collect",number);
+    }
+
+    private CompletableFuture<Result> rihlaTransfer(Player player,String operation,String number) {
+        UUID actor=player.getUniqueId();
+        return once(player,()->remote(player,()->{
+            var request=action(operation);
+            if(number!=null)request.addProperty("number",number);
+            var response=jarvis.requestRihla(actor,request);
+            if(response.has("rejectedStatus"))return Result.no(reason(response));
+            if(operation.equals("collectAll")){
+                int collected=response.get("collected").getAsInt(),failed=response.get("failed").getAsInt();
+                return new Result(failed==0,"Collected "+collected+" Rihla transfer(s)."+
+                    (failed>0?" "+failed+" could not be settled.":"")+(yes(response,"hasMore")?" More transfers are waiting.":""));
+            }
+            return Result.yes("Rihla transfer "+text(response,"number")+" · "+text(response,"state")+".");
+        }));
+    }
+
+    private static long money(JsonObject data,String key) {
+        return Long.parseLong(text(data,key));
     }
 
     @Override public CompletableFuture<List<World>> worlds(Player player) {

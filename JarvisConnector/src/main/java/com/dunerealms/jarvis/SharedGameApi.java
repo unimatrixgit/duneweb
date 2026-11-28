@@ -22,7 +22,7 @@ final class SharedGameApi implements AutoCloseable {
   JsonObject legacy=data.deepCopy();legacy.remove("itemGifts");return post("/internal/game/kit-grants",legacy,1048576);
  }
  JsonObject redeemItem(JsonObject data)throws Exception{return post("/internal/game/item-redeem",data,16384,true);}
- JsonObject rihla(JsonObject data)throws Exception{return post("/internal/game/rihla",data);}
+ JsonObject rihla(JsonObject data)throws Exception{return post("/internal/game/rihla",data,262144,true);}
  JsonObject guild(JsonObject data)throws Exception{return post("/internal/game/guild",data);}
  JsonObject home(JsonObject data)throws Exception{return post("/internal/game/home",data,16384,true);}
  JsonObject warMuster(JsonObject data)throws Exception{return post("/internal/game/war-muster",data,2000000,true);}
@@ -45,7 +45,8 @@ final class SharedGameApi implements AutoCloseable {
   if(body.length>maximum)throw new IOException("Organisation view is too large");
   JsonObject result=JsonParser.parseString(new String(body,StandardCharsets.UTF_8)).getAsJsonObject();
   if(exchange&&response.statusCode()>=400&&response.statusCode()<500){result.addProperty("rejectedStatus",response.statusCode());return result;}
-  if(response.statusCode()!=200||!result.has("ok")||!result.get("ok").getAsBoolean())throw new IOException(result.has("message")?result.get("message").getAsString():"Organisation service unavailable");return result;
+  boolean successful=response.statusCode()==200||response.statusCode()==201&&path.equals("/internal/game/rihla");
+  if(!successful||!result.has("ok")||!result.get("ok").getAsBoolean())throw new IOException(result.has("message")?result.get("message").getAsString():"Organisation service unavailable");return result;
  }
  JsonObject nativeState() throws Exception {
   return nativeState(null);

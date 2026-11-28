@@ -39,7 +39,7 @@ public interface Backend {
     /** Rihla account. reservedMinor = amount+tax locked by pending outgoing transfers. collectableMinor = incoming transfers waiting to be collected. */
     record Account(String accountNo, long balanceMinor, long reservedMinor, long collectableMinor) {}
     /** direction is "OUT" (you sent it, still pending, cancellable) or "IN" (waiting for you to collect). taxMinor is only set for OUT. */
-    record Transfer(long id, String direction, String counterparty, long amountMinor, long taxMinor, String when) {}
+    record Transfer(String id, String direction, String counterparty, long amountMinor, long taxMinor, String when) {}
     record Refit(boolean possible, String itemName, Material icon, List<String> costs, String note, UUID quoteId) {}
 
     private static <T> CompletableFuture<T> na() { return CompletableFuture.failedFuture(new Unavailable()); }
@@ -98,7 +98,7 @@ public interface Backend {
     default CompletableFuture<Result> bankWithdraw(Player p, long amountMinor) { return na(); }
     default CompletableFuture<List<Transfer>> bankTransfers(Player p) { return na(); }
     default CompletableFuture<Result> bankSend(Player p, UUID to, long amountMinor) { return na(); }
-    default CompletableFuture<Result> bankCancel(Player p, long transferId) { return na(); }
+    default CompletableFuture<Result> bankCancel(Player p, String transferId) { return na(); }
     /** transferId -1 collects every incoming transfer. */
-    default CompletableFuture<Result> bankCollect(Player p, long transferId) { return na(); }
+    default CompletableFuture<Result> bankCollect(Player p, String transferId) { return na(); }
 }

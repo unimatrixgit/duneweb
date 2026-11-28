@@ -27,7 +27,7 @@ export function createGameRihlaAPI(central,bank,settings={},deps={}){
  const clock=deps.clock??Date.now;
  const quoteReference=(actor,recipient,quote)=>createHash('sha256')
   .update(JSON.stringify([actor.id,recipient.id,quote.amountMinor,quote.taxMinor])).digest('hex');
- const transferView=row=>({number:row.transaction_number,state:row.state,
+ const transferView=row=>({ok:true,number:row.transaction_number,state:row.state,
   amountMinor:String(row.amount_minor),taxMinor:String(row.tax_minor)});
  const resolve=deps.resolve??(async uuid=>{
   const rows=await central.query(`SELECT a.id,a.username FROM site_accounts a
@@ -36,6 +36,36 @@ export function createGameRihlaAPI(central,bank,settings={},deps={}){
       AND a.role NOT IN ('system_account','official_account','memorial')`,[uuid]);
   return rows.length===1?rows[0]:null;
  });
+ async function collect(actor,number){
+  return bank.transaction(async tx=>{
+   const reference=await tx.first('SELECT sender_id FROM ria_transfers WHERE transaction_number=? AND recipient_id=?',
+    [number,actor.id]);
+   if(!reference)return null;
+   if(reference.sender_id===actor.id)throw Error('Rihla transfer must have two parties.');
+   for(const id of [reference.sender_id,actor.id].sort())await ensureRihlaAccount(tx,id,{clock});
+   const accounts=await tx.query('SELECT owner_id,balance_minor,reserved_minor FROM ria_accounts WHERE owner_id IN (?,?) ORDER BY owner_id FOR UPDATE',
+    [reference.sender_id,actor.id]);
+   const row=await tx.first('SELECT * FROM ria_transfers WHERE transaction_number=? AND recipient_id=? FOR UPDATE',
+    [number,actor.id]);
+   if(!row||row.sender_id!==reference.sender_id)return null;
+   if(row.state==='paid')return transferView(row);
+   if(row.state!=='created')return transferView(row);
+   const sender=accounts.find(account=>account.owner_id===row.sender_id);
+   const recipient=accounts.find(account=>account.owner_id===actor.id);
+   if(!sender||!recipient)throw Error('Rihla accounts are unavailable.');
+   const amount=BigInt(row.amount_minor),tax=BigInt(row.tax_minor),total=amount+tax;
+   const held=BigInt(sender.reserved_minor),balance=BigInt(sender.balance_minor);
+   const received=BigInt(recipient.balance_minor)+amount;
+   if(amount<=0n||tax<=0n||held<total||balance<held||received>9223372036854775807n)
+    throw Error('Rihla reservation cannot be settled safely.');
+   await deps.postFee(tx,{transferId:row.id,taxMinor:tax});
+   await tx.query('UPDATE ria_accounts SET balance_minor=?,reserved_minor=? WHERE owner_id=?',
+    [String(balance-total),String(held-total),row.sender_id]);
+   await tx.query('UPDATE ria_accounts SET balance_minor=? WHERE owner_id=?',[String(received),actor.id]);
+   await tx.query("UPDATE ria_transfers SET state='paid' WHERE id=?",[row.id]);
+   return transferView({...row,state:'paid'});
+  });
+ }
  return async request=>{
   if(request.method!=='POST')return json({message:'Method not allowed.'},405);
   if(!gameAuthorized(request,settings))return json({message:'Unauthorized.'},401);
@@ -49,7 +79,7 @@ export function createGameRihlaAPI(central,bank,settings={},deps={}){
   const fields={
    read:['action','uuid'],quote:['action','uuid','amount','recipientUuid'],
    create:['action','uuid','amount','recipientUuid','quoteReference','requestId'],
-   cancel:['action','uuid','number'],collect:['action','uuid','number'],
+   cancel:['action','uuid','number'],collect:['action','uuid','number'],collectAll:['action','uuid'],
    cash_prepare:['action','uuid','server','requestId','direction','pieces'],
    cash_settle:['action','uuid','server','requestId'],cash_prepare_abort:['action','uuid','server','requestId'],cash_lookup:['action','uuid','voucher'],
    cash_redeem_bank:['action','uuid','server','requestId','voucher'],
@@ -75,7 +105,7 @@ export function createGameRihlaAPI(central,bank,settings={},deps={}){
     const recipient=await resolve(input.recipientUuid);
     if(!recipient||recipient.id===actor.id)return json({message:'Choose another linked player.'},400);
     const reference=quoteReference(actor,recipient,quote);
-    if(input.action==='quote')return json({...quote,recipientName:recipient.username,quoteReference:reference});
+    if(input.action==='quote')return json({ok:true,...quote,recipientName:recipient.username,quoteReference:reference});
     if(!validUuid(input.requestId)||input.quoteReference!==reference)
      return json({message:'The Rihla quote changed. Request a fresh quote.'},409);
     return await bank.transaction(async tx=>{
@@ -96,41 +126,26 @@ export function createGameRihlaAPI(central,bank,settings={},deps={}){
       [input.requestId,number,actor.id,recipient.id,actor.username,recipient.username,
        quote.amountMinor,quote.taxMinor,input.requestId,clock()]);
      await tx.query('UPDATE ria_accounts SET reserved_minor=? WHERE owner_id=?',[String(reserved+total),actor.id]);
-     return json({number,state:'created',amountMinor:quote.amountMinor,taxMinor:quote.taxMinor},201);
+     return json({ok:true,number,state:'created',amountMinor:quote.amountMinor,taxMinor:quote.taxMinor},201);
     });
    }
-   if(input.action==='collect'){
-    if(typeof input.number!=='string'||!/^RIA-[A-Z0-9-]{1,36}$/.test(input.number))
-     return json({message:'Invalid RIA reference.'},400);
+   if(input.action==='collect'||input.action==='collectAll'){
     if(typeof deps.postFee!=='function')return json({message:'Rihla transfer settlement is unavailable.'},503);
-    return await bank.transaction(async tx=>{
-     const reference=await tx.first('SELECT sender_id FROM ria_transfers WHERE transaction_number=? AND recipient_id=?',
-      [input.number,actor.id]);
-     if(!reference)return json({message:'Transfer unavailable.'},404);
-     if(reference.sender_id===actor.id)throw Error('Rihla transfer must have two parties.');
-     for(const id of [reference.sender_id,actor.id].sort())await ensureRihlaAccount(tx,id,{clock});
-     const accounts=await tx.query('SELECT owner_id,balance_minor,reserved_minor FROM ria_accounts WHERE owner_id IN (?,?) ORDER BY owner_id FOR UPDATE',
-      [reference.sender_id,actor.id]);
-     const row=await tx.first('SELECT * FROM ria_transfers WHERE transaction_number=? AND recipient_id=? FOR UPDATE',
-      [input.number,actor.id]);
-     if(!row||row.sender_id!==reference.sender_id)return json({message:'Transfer unavailable.'},404);
-     if(row.state==='paid')return json(transferView(row));
-     if(row.state!=='created')return json({message:'This transfer cannot be collected.'},409);
-     const sender=accounts.find(account=>account.owner_id===row.sender_id);
-     const recipient=accounts.find(account=>account.owner_id===actor.id);
-     if(!sender||!recipient)throw Error('Rihla accounts are unavailable.');
-     const amount=BigInt(row.amount_minor),tax=BigInt(row.tax_minor),total=amount+tax;
-     const held=BigInt(sender.reserved_minor),balance=BigInt(sender.balance_minor);
-     const received=BigInt(recipient.balance_minor)+amount;
-     if(amount<=0n||tax<=0n||held<total||balance<held||received>9223372036854775807n)
-      throw Error('Rihla reservation cannot be settled safely.');
-     await deps.postFee(tx,{transferId:row.id,taxMinor:tax});
-     await tx.query('UPDATE ria_accounts SET balance_minor=?,reserved_minor=? WHERE owner_id=?',
-      [String(balance-total),String(held-total),row.sender_id]);
-     await tx.query('UPDATE ria_accounts SET balance_minor=? WHERE owner_id=?',[String(received),actor.id]);
-     await tx.query("UPDATE ria_transfers SET state='paid' WHERE id=?",[row.id]);
-     return json(transferView({...row,state:'paid'}));
-    });
+    if(input.action==='collect'){
+     if(typeof input.number!=='string'||!/^RIA-[A-Z0-9-]{1,36}$/.test(input.number))
+      return json({message:'Invalid RIA reference.'},400);
+     const result=await collect(actor,input.number);
+     if(!result)return json({message:'Transfer unavailable.'},404);
+     if(result.state!=='paid')return json({message:'This transfer cannot be collected.'},409);
+     return json(result);
+    }
+    const rows=await bank.query("SELECT transaction_number FROM ria_transfers WHERE recipient_id=? AND state='created' ORDER BY created_at,id LIMIT 26",[actor.id]);
+    let collected=0,failed=0;
+    for(const row of rows.slice(0,25)){
+     try{if((await collect(actor,row.transaction_number))?.state==='paid')collected++;}
+     catch{failed++;}
+    }
+    return json({ok:true,collected,failed,hasMore:rows.length>25});
    }
    if(input.action==='cancel'){
     if(typeof input.number!=='string'||!/^RIA-[A-Z0-9-]{1,36}$/.test(input.number))
@@ -156,7 +171,7 @@ export function createGameRihlaAPI(central,bank,settings={},deps={}){
     const rows=await tx.query(`SELECT transaction_number,sender_id,sender_name,recipient_name,amount_minor,tax_minor,state,created_at
       FROM ria_transfers WHERE sender_id=? OR recipient_id=? ORDER BY created_at DESC,id DESC LIMIT 25`,[actor.id,actor.id]);
     const pending=await tx.first("SELECT COALESCE(SUM(amount_minor),0) AS total_minor FROM ria_transfers WHERE recipient_id=? AND state='created'",[actor.id]);
-    return {accountNo:account.account_number,balanceMinor:String(account.balance_minor),reservedMinor:String(account.reserved_minor),
+    return {ok:true,accountNo:account.account_number,balanceMinor:String(account.balance_minor),reservedMinor:String(account.reserved_minor),
      collectableMinor:String(pending.total_minor),transfers:rows.map(row=>{
       const sent=row.sender_id===actor.id;
       return {number:row.transaction_number,direction:sent?'sent':'received',
