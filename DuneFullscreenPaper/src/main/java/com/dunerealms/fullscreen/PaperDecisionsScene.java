@@ -275,7 +275,7 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
         var visible = new ArrayList<>(controls.subList(start, end));
         while (visible.size() < CHECKOUT_CONTROLS) visible.add(new Card(EMPTY, "", List.of(), false));
         for (int slot : new int[]{CHECKOUT_BACK,CHECKOUT_PRIMARY}) {
-            visible.add(document.cards().stream().filter(card -> card.slot() == slot).findFirst().orElseThrow());
+            visible.add(document.cards().stream().filter(card -> card.slot() == slot).findFirst().orElse(new Card(EMPTY, "", List.of(), false)));
         }
         if (controls.size() > CHECKOUT_CONTROLS) {
             String number = "Page " + (index + 1) + " / " + ((controls.size() + CHECKOUT_CONTROLS - 1) / CHECKOUT_CONTROLS);
@@ -685,7 +685,7 @@ final class PaperDecisionsScene implements DecisionsViewTransport, Listener, Aut
             if (!wrap(graphics, styledTitle(document), 500, 1).complete) return false;
             if (document.style() == Style.EXCHANGE_CHECKOUT) {
                 if (document.description().isBlank() || !hasCheckoutAction(document, CHECKOUT_BACK) ||
-                    !hasCheckoutAction(document, CHECKOUT_PRIMARY)) return false;
+                    (!document.title().equals("Exchange · Price") && !hasCheckoutAction(document, CHECKOUT_PRIMARY))) return false;
                 graphics.setFont(CHECKOUT_TERMS);
                 var terms = checkoutTerms(graphics, document.description());
                 if (terms.isEmpty() || terms.size() > 9) return false;

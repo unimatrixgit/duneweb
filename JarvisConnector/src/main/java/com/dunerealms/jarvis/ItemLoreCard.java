@@ -11,7 +11,7 @@ public final class ItemLoreCard {
   CONSUMABLE("CONSUMABLE",List.of("Class","Consume","Effects","Duration")),
   TICKET("GUILD PASSAGE",List.of("Route","Departure","Valid until","State")),
   CASH("DUNEMARK CURRENCY",List.of("Value","Issuer","State")),
-  RIHLA("RIHLA TRANSFER",List.of("Recipient","Amount","State")),
+  RIHLA("Rihla transfer",List.of("Recipient","Amount","State")),
   DEED("REGISTERED DEED",List.of("Organisation","Office","Holder","Term","State")),
   QUEST("MISSION INSTRUMENT",List.of("Objective","Progress","Reward","State"));
   final String label;final List<String> fields;

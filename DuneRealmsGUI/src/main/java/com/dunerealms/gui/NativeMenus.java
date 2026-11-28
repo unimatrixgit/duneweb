@@ -15,20 +15,13 @@ final class NativeMenus {
     static boolean show(JavaPlugin plugin, Player player, String setting, String title, String description,
                         Inventory inventory, Map<Integer,Runnable> actions, GuiSession gate,
                         DecisionsViewTransport.Style style, MenuDocument.Branding branding) {
+        if (style != DecisionsViewTransport.Style.AUTO) return false;
         if (!plugin.getConfig().getStringList(setting).contains(player.getUniqueId().toString())) return false;
         var transport = Bukkit.getServicesManager().load(DecisionsViewTransport.class);
         if (transport == null) return false;
         var cards = MCGUIMenus.cards(inventory, actions).stream().map(card ->
             new DecisionsViewTransport.Card(card.slot(), card.title(), card.lore(), card.action(), card.material())).toList();
         return show(player, plugin, transport, title, description, cards, actions, gate, style, branding);
-    }
-
-    static boolean showGuild(JavaPlugin plugin, Player player, String title, String description,
-                             List<DecisionsViewTransport.Card> cards, Map<Integer,Runnable> actions, GuiSession gate) {
-        if (!plugin.getConfig().getStringList("development.fullscreen-guild-viewers").contains(player.getUniqueId().toString())) return false;
-        var transport = Bukkit.getServicesManager().load(DecisionsViewTransport.class);
-        return transport != null && show(player, plugin, transport, title, description, cards, actions, gate,
-            DecisionsViewTransport.Style.GUILD, null);
     }
 
     private static boolean show(Player player, JavaPlugin plugin, DecisionsViewTransport transport, String title,
