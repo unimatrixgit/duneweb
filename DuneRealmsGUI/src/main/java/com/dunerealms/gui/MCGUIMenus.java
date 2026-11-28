@@ -35,6 +35,10 @@ final class MCGUIMenus implements AutoCloseable, Listener {
    defaultOptions=optionsType.getField("DEFAULT").get(null);openView=api.getMethod("openView",Player.class,contentType,optionsType);
    Class<?> page=Class.forName("ai.resourcepack.ui.html.Page",true,cl),load=Class.forName("ai.resourcepack.ui.html.Page$Loader",true,cl),state=Class.forName("ai.resourcepack.ui.html.css.Selector$State",true,cl),renderer=Class.forName("ai.resourcepack.ui.html.HtmlRenderer",true,cl);
    Files.createDirectories(base.getParent());Path avatarArt=base.getParent().resolve("art");Files.createDirectories(avatarArt);for(int i=0;i<8;i++){String name="npc_avatar_"+i+".png";try(var source=plugin.getResource("mcgui-npc-avatars/"+name)){if(source!=null)Files.copy(source,avatarArt.resolve(name),StandardCopyOption.REPLACE_EXISTING);}}for(String world:List.of("caladan","giedi_prime","kaitain","sigma_draconis_iv","arrakis","guild_lobby","imperial")){String name="npc_world_"+world+".png";try(var source=plugin.getResource("mcgui-npc-avatars/"+name)){if(source!=null)Files.copy(source,avatarArt.resolve(name),StandardCopyOption.REPLACE_EXISTING);}}try(var source=plugin.getResource("mcgui-npc-avatars/quest-dialogue-frame.png")){if(source!=null)Files.copy(source,avatarArt.resolve("quest-dialogue-frame.png"),StandardCopyOption.REPLACE_EXISTING);}loader=load.getConstructor(boolean.class,Path.class).newInstance(false,base.getParent().resolve("cache"));
+   try(var logo=plugin.getResource("mcgui/dunerealms-season-logo-v2.png")){
+    if(logo==null)throw new IllegalStateException("Missing DuneRealms website logo");
+    Files.copy(logo,base.getParent().resolve("art/dunerealms-season-logo-v2.png"),StandardCopyOption.REPLACE_EXISTING);
+   }
    pageOf=page.getMethod("of",String.class,Path.class,load);none=state.getField("NONE").get(null);render=renderer.getMethod("render",page,int.class,int.class,double.class,double.class,state);
    for(Method m:renderer.getMethods())if(m.getName().equals("state")&&m.getParameterCount()==2)hoverState=m;
    Class<?> canvas=Class.forName("ai.resourcepack.ui.framework.api.Canvas",true,cl);draw=canvas.getMethod("draw",java.awt.image.BufferedImage.class,int.class,int.class);
@@ -49,6 +53,10 @@ final class MCGUIMenus implements AutoCloseable, Listener {
  }
  static boolean show(Player p,String title,String description,Inventory inventory,Map<Integer,Runnable> actions,GuiSession gate){
   return active!=null&&active.present(p,title,description,inventory,actions,gate);
+ }
+ static boolean isOpen(Player player){
+  Session session=active==null?null:active.sessions.get(player.getUniqueId());
+  return session!=null&&session.view!=null&&session.current();
  }
  static void forget(UUID player){if(active!=null){active.closeHints.remove(player);active.gameplayReady.remove(player);active.gameplayOffered.remove(player);}}
  static void offerPack(Player p){if(active!=null&&!BedrockForms.isBedrock(p))active.sendPack(p);}

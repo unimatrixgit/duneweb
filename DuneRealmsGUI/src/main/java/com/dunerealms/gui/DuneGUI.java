@@ -59,7 +59,7 @@ public final class DuneGUI extends JavaPlugin implements Listener,CommandExecuto
  static final int[] CENTRES={10,13,16,29,33};
  static final String[] IDS={"atreides","harkonnen","corrino","ordos","fremen"};
  private static final Set<String> HOUSE_IDS=Set.of(IDS);
- private static final class Screen implements InventoryHolder {
+ private static final class Screen implements DuneMenuInventory {
   final UUID owner,worldId;final GuiSession gate;final Map<Integer,Runnable> actions=new HashMap<>();Inventory inventory;
   Screen(Player player){owner=player.getUniqueId();worldId=player.getWorld().getUID();gate=new GuiSession(owner);}
   public Inventory getInventory(){return inventory;}
@@ -278,8 +278,14 @@ public final class DuneGUI extends JavaPlugin implements Listener,CommandExecuto
   Bukkit.getScheduler().runTask(this,()->{if(p.isOnline()&&s.worldId.equals(p.getWorld().getUID())&&p.getOpenInventory().getTopInventory()==s.inventory)action.run();});
  }
  @EventHandler public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Screen)e.setCancelled(true);}
+ @EventHandler(ignoreCancelled=true)
+ public void protectMenuPlayer(org.bukkit.event.entity.EntityDamageEvent event){
+  if(event.getEntity() instanceof Player player&&(
+    player.getOpenInventory().getTopInventory().getHolder() instanceof DuneMenuInventory||
+    MCGUIMenus.isOpen(player)||GuiSession.hasVisibleForm(player.getUniqueId(),player.getWorld().getUID())))event.setCancelled(true);
+ }
  @EventHandler public void close(InventoryCloseEvent e){if(e.getInventory().getHolder() instanceof Screen s)s.gate.expire();}
- @EventHandler public void quit(PlayerQuitEvent e){MCGUIMenus.forget(e.getPlayer().getUniqueId());guiPackLoaded.remove(e.getPlayer().getUniqueId());offeredGuiPacks.remove(e.getPlayer().getUniqueId());bookings.cancel(e.getPlayer().getUniqueId());boarding.remove(e.getPlayer().getUniqueId());requests.remove(e.getPlayer().getUniqueId());records.remove(e.getPlayer().getUniqueId());sidebar.hide(e.getPlayer());departure.removePlayer(e.getPlayer());}
+ @EventHandler public void quit(PlayerQuitEvent e){GuiSession.expire(e.getPlayer().getUniqueId());MCGUIMenus.forget(e.getPlayer().getUniqueId());guiPackLoaded.remove(e.getPlayer().getUniqueId());offeredGuiPacks.remove(e.getPlayer().getUniqueId());bookings.cancel(e.getPlayer().getUniqueId());boarding.remove(e.getPlayer().getUniqueId());requests.remove(e.getPlayer().getUniqueId());records.remove(e.getPlayer().getUniqueId());sidebar.hide(e.getPlayer());departure.removePlayer(e.getPlayer());}
  private void ensureRegistrar(){World world=Bukkit.getWorld("guild_lobby");if(world==null)return;Location at=world.getSpawnLocation().clone().add(2,0,0);at.getChunk().load();
   for(Entity entity:world.getEntities())if(entity.getPersistentDataContainer().has(registrar,PersistentDataType.BYTE))return;
   Villager npc=world.spawn(at,Villager.class);npc.setAI(false);npc.setInvulnerable(true);npc.setPersistent(true);npc.setSilent(true);npc.setCollidable(false);npc.setProfession(Villager.Profession.LIBRARIAN);npc.customName(Component.text("House Registrar · Choose your House",NamedTextColor.GOLD));npc.setCustomNameVisible(true);npc.getPersistentDataContainer().set(registrar,PersistentDataType.BYTE,(byte)1);

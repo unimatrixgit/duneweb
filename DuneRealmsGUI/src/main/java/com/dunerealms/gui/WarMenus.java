@@ -16,7 +16,7 @@ import net.kyori.adventure.text.event.ClickEvent;
 final class WarMenus implements Listener {
  private final JavaPlugin plugin;private final HouseBridge bridge;private final Set<UUID> pending=new HashSet<>();
  private static final int[] SLOTS={19,20,21,22,28,29,30,31};
- private static final class Panel implements InventoryHolder {
+ private static final class Panel implements DuneMenuInventory {
   final UUID owner;final GuiSession gate;final Inventory inventory;final String title,baseDescription;String description;final Map<Integer,Runnable> actions=new HashMap<>();final List<BedrockForms.Choice> choices=new ArrayList<>();
   Panel(Player p,String title,String description){owner=p.getUniqueId();gate=new GuiSession(owner);this.title=title;this.baseDescription=description;this.description=description;inventory=Bukkit.createInventory(this,54,Component.text(title,NamedTextColor.GOLD));var fill=new ItemStack(Material.GRAY_STAINED_GLASS_PANE);var meta=fill.getItemMeta();meta.displayName(Component.empty());fill.setItemMeta(meta);for(int i=0;i<54;i++)inventory.setItem(i,fill);}
   public Inventory getInventory(){return inventory;}

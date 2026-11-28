@@ -16,7 +16,7 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 /** A sealed saved design shown in a non-withdrawable inventory. No give action. */
 final class ItemPreviewMenu implements Listener {
  private final JavaPlugin plugin;private final HouseBridge bridge;private final Predicate<Player> panels;private final Map<UUID,UUID> pending=new HashMap<>();
- private static final class Panel implements InventoryHolder {final UUID owner;final Inventory inventory;Panel(Player player){owner=player.getUniqueId();inventory=Bukkit.createInventory(this,27,Component.text("Saved item · preview",NamedTextColor.GOLD));}public Inventory getInventory(){return inventory;}}
+ private static final class Panel implements DuneMenuInventory {final UUID owner;final Inventory inventory;Panel(Player player){owner=player.getUniqueId();inventory=Bukkit.createInventory(this,27,Component.text("Saved item · preview",NamedTextColor.GOLD));}public Inventory getInventory(){return inventory;}}
  ItemPreviewMenu(JavaPlugin plugin,HouseBridge bridge,Predicate<Player> panels){this.plugin=plugin;this.bridge=bridge;this.panels=panels;Bukkit.getPluginManager().registerEvents(this,plugin);}
  void open(Player player,UUID id,int revision){
   UUID owner=player.getUniqueId(),world=player.getWorld().getUID();if(pending.containsKey(owner))return;UUID token=UUID.randomUUID();pending.put(owner,token);player.closeInventory();player.sendMessage(Component.text("Jarvis executing matrix",NamedTextColor.GOLD));

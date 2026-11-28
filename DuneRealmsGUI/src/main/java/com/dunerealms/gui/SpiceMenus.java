@@ -19,7 +19,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 final class SpiceMenus implements Listener {
  private final JavaPlugin plugin;private final HouseBridge bridge;private final Consumer<Player> back;
  private final Set<UUID> busy=new HashSet<>();
- private static final class Panel implements InventoryHolder{
+ private static final class Panel implements DuneMenuInventory{
   final UUID owner;final Inventory inventory;final Map<Integer,Runnable> actions=new HashMap<>();final GuiSession gate;
   Panel(Player p){owner=p.getUniqueId();gate=new GuiSession(owner);inventory=Bukkit.createInventory(this,27,Component.text("Arrakis · Spice buyer",NamedTextColor.GOLD));}public Inventory getInventory(){return inventory;}
  }

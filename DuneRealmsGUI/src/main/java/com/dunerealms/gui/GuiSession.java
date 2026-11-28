@@ -11,6 +11,13 @@ final class GuiSession {
  private final AtomicBoolean used=new AtomicBoolean();
  GuiSession(UUID owner){this.owner=owner;CURRENT.put(owner,this);}
  boolean claim(UUID actor){return owner.equals(actor)&&System.nanoTime()<expires&&CURRENT.get(owner)==this&&used.compareAndSet(false,true)&&CURRENT.remove(owner,this);}
+ private volatile UUID formWorld;
+ void markFormVisible(UUID world){formWorld=world;}
+ static boolean hasVisibleForm(UUID owner,UUID world){
+  GuiSession session=CURRENT.get(owner);
+  return session!=null&&world.equals(session.formWorld)&&System.nanoTime()<session.expires;
+ }
+ static void expire(UUID owner){CURRENT.remove(owner);}
  void expire(){CURRENT.remove(owner,this);}
  static void clear(){CURRENT.clear();}
 }

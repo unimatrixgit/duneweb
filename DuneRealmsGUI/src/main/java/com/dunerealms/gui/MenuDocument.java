@@ -25,7 +25,7 @@ final class MenuDocument {
   List<Card> controls=cards.stream().filter(MenuDocument::compactControl).toList();cards=cards.stream().filter(c->!compactControl(c)).toList();
   String theme=theme(title,cards);
   Card detail=cards.stream().filter(c->c.slot==selected).findFirst().orElse(cards.isEmpty()?null:cards.get(0));
-  StringBuilder b=new StringBuilder("<!doctype html><html><head><meta charset=\"utf-8\"><title>DuneRealms</title><style>").append(CSS).append(CONTROL_CSS).append(THEME_CSS).append("</style></head><body class=\"").append(theme).append("\"><div class=\"awning\"></div><header><img class=\"logo\" src=\"art/logo.png\"><div class=\"heading\"><small>CHOAM · IMPERIAL SERVICES</small><h1>").append(escape(title)).append("</h1></div><span class=\"viewer\">").append(escape(player)).append("</span><nav class=\"menu-nav\"><button data-slot=\"-3\">⌂ Home</button><button data-slot=\"").append(back).append("\">← Back</button></nav><button class=\"close\" data-slot=\"-1\">×</button></header><main><aside class=\"").append(detail!=null&&detail.material.equals("light_blue_dye")?"ingame":"").append("\">");
+  StringBuilder b=new StringBuilder("<!doctype html><html><head><meta charset=\"utf-8\"><title>DuneRealms</title><style>").append(CSS).append(CONTROL_CSS).append(THEME_CSS).append("</style></head><body class=\"").append(theme).append("\"><div class=\"awning\"></div><header><img class=\"logo\" src=\"art/dunerealms-season-logo-v2.png\"><div class=\"heading\"><small>CHOAM · IMPERIAL SERVICES</small><h1>").append(escape(title)).append("</h1></div><span class=\"viewer\">").append(escape(player)).append("</span><nav class=\"menu-nav\"><button data-slot=\"-3\">⌂ Home</button><button data-slot=\"").append(back).append("\">← Back</button></nav><button class=\"close\" data-slot=\"-1\">×</button></header><main><aside class=\"").append(detail!=null&&detail.material.equals("light_blue_dye")?"ingame":"").append("\">");
   if(detail!=null){String image=icon(detail,root);b.append("<div class=\"stage\">");if(!image.isBlank())b.append("<img src=\"").append(image).append("\">");else b.append("<span>◇</span>");b.append("</div><h2>").append(escape(detail.title)).append("</h2>");
    if(Set.of("common","uncommon","rare","very_rare","legendary","mythic","relic").contains(detail.quality))b.append("<p class=\"quality ").append(detail.quality).append("\">").append(escape(detail.quality.replace('_',' ').toUpperCase(Locale.ROOT))).append("</p>");
    b.append("<div class=\"lore-box\">");for(String line:detail.lore)b.append("<p class=\"").append(line.equalsIgnoreCase("STATS")||line.equalsIgnoreCase("ENCHANTMENTS")?"section-title":"lore").append("\">").append(escape(line)).append("</p>");b.append("</div>");
@@ -36,13 +36,13 @@ final class MenuDocument {
   if(!controls.isEmpty()){b.append("<div class=\"quick-controls\">");for(Card c:controls)b.append("<button data-slot=\"").append(c.slot).append("\">").append(escape(c.title)).append("</button>");b.append("</div>");}
   for(int i=0;i<cards.size();i+=4){b.append("<div class=\"shelf\"><div class=\"goods\">");for(Card c:cards.subList(i,Math.min(i+4,cards.size()))){
    String image=icon(c,root);boolean direct=c.action&&(theme.equals("house")||theme.equals("organisation"));b.append(direct?"<button data-slot=\"":"<button data-pick=\"").append(c.slot).append("\" class=\"slot ").append(c==detail?"selected":"").append(c.material.equals("light_blue_dye")?" ingame":"").append("\"><span class=\"cubby\">");if(!image.isBlank())b.append("<img src=\"").append(image).append("\">");else b.append("<span class=\"sigil\">◇</span>");
-   b.append("</span><strong>").append(escape(c.title)).append("</strong><span class=\"tag\">").append(escape(fact(c))).append("</span></button>");
+   b.append("</span><strong>").append(escape(c.title)).append("</strong><span class=\"tag\">").append(escape(direct&&!c.lore.isEmpty()?c.lore.get(0):fact(c))).append("</span></button>");
   }b.append("</div><div class=\"board\">").append(theme.equals("quest")?"MISSIONS · YOUR JOURNEY CONTINUES":"DUNE REALMS · "+escape(title)).append("</div></div>");}
   b.append("</section></main><footer><span>J.A.R.V.I.S. · Your realm, connected</span><span>Inspect a card · Scroll for more · Sneak to close</span></footer></body></html>");return b.toString();
  }
  static String warMusterRoom(String description,String player,List<Card> cards,Path root){
   Map<Integer,Card> positions=new HashMap<>();for(Card card:cards)positions.put(card.slot,card);Card own=cards.stream().filter(c->c.lore.stream().anyMatch(l->l.equals("Your team"))).findFirst().orElse(null);String side=own!=null&&own.title.startsWith("Red")?"red":"blue";
-  StringBuilder b=new StringBuilder("<!doctype html><html><head><meta charset=\"utf-8\"><style>").append(WAR_CSS).append("</style></head><body><div class=\"war-frame\"><header><img src=\"art/logo.png\"><div><small>J.A.R.V.I.S. · CLAN WAR</small><h1>WAR MUSTER ROOM</h1></div><span>").append(escape(player)).append("</span><button class=\"close\" data-slot=\"-1\">×</button></header><p class=\"brief\">").append(escape(description).replace("\n"," · ")).append("</p><main><section class=\"roster ").append(side).append("\"><h2>").append(escape(own==null?"YOUR TEAM":own.title)).append("</h2><div class=\"slots\">");
+  StringBuilder b=new StringBuilder("<!doctype html><html><head><meta charset=\"utf-8\"><style>").append(WAR_CSS).append("</style></head><body><div class=\"war-frame\"><header><img src=\"art/dunerealms-season-logo-v2.png\"><div><small>J.A.R.V.I.S. · CLAN WAR</small><h1>WAR MUSTER ROOM</h1></div><span>").append(escape(player)).append("</span><button class=\"close\" data-slot=\"-1\">×</button></header><p class=\"brief\">").append(escape(description).replace("\n"," · ")).append("</p><main><section class=\"roster ").append(side).append("\"><h2>").append(escape(own==null?"YOUR TEAM":own.title)).append("</h2><div class=\"slots\">");
   int[] slots={19,20,21,22,28,29,30,31};for(int i=0;i<slots.length;i++){Card card=positions.get(slots[i]);if(card==null)continue;String tag=card.action?"button":"div";b.append('<').append(tag).append(" class=\"member ").append(card.title.startsWith("Empty slot")?"empty":"").append("\"");if(card.action)b.append(" data-slot=\"").append(card.slot).append("\"");b.append("><span class=\"number\">").append(i+1).append("</span><span class=\"name\">").append(escape(card.title)).append("</span><span class=\"select\">").append(card.action?"▾":"◇").append("</span></").append(tag).append('>');}b.append("</div></section><section class=\"status\"><h2>PROVINCE &amp; ROSTER STATUS</h2><div class=\"provinces\">");
   for(int slot:new int[]{2,6}){Card c=positions.get(slot);if(c==null)continue;String color=c.title.startsWith("Red")?"red":"blue";b.append("<article class=\"province ").append(color).append("\"><span class=\"flag\">⚑</span><strong>").append(escape(c.title)).append("</strong>");for(String lore:c.lore)b.append("<p>").append(escape(lore)).append("</p>");b.append("</article>");}b.append("</div>");Card key=positions.get(34);if(key!=null){b.append("<div class=\"key\"><h3>TEAM ROSTER KEY</h3>");for(String line:key.lore)b.append("<p>").append(escape(line)).append("</p>");b.append("</div>");}b.append("</section></main><footer>");for(int slot:new int[]{45,47,49,51}){Card c=positions.get(slot);if(c==null)continue;b.append("<button class=\"").append(slot==49?"save ":slot==51?"launch ":"").append(c.action?"":"disabled").append("\"");if(c.action)b.append(" data-slot=\"").append(c.slot).append("\"");b.append('>').append(escape(c.title)).append("</button>");}b.append("</footer><p class=\"notice\">Auto-launch 15 minutes after scheduled start · Sneak to close</p></div></body></html>");return b.toString();
  }
@@ -69,6 +69,7 @@ final class MenuDocument {
  private static String theme(String title,List<Card> cards){
   String name=title.toLowerCase(Locale.ROOT);
   if(name.startsWith("exchange"))return "exchange";
+  if(name.contains("spice"))return "spice";
   if(name.equals("choose your house")||name.startsWith("your mentat"))return "house";
   if(name.contains("quest")||name.contains("mission")||name.contains("research")||name.contains("gurney"))return "quest";
   if(name.contains("clan")||name.contains("compan")||name.contains("organisation")||
@@ -76,17 +77,32 @@ final class MenuDocument {
   return "realm";
  }
  private static final String THEME_CSS="""
+ .quest{--accent:#c6d8a9;--edge:#667f54;background:linear-gradient(160deg,#233129,#111d18)}
+ .quest .awning{height:8px;background:#667f54;border:0}
+ .quest main{grid-template-columns:minmax(235px,1fr) minmax(0,2fr)}
+ .quest .goods{grid-template-columns:1fr}
+ .quest .slot{flex-direction:row;text-align:left;gap:9px;padding:8px;background:#23372a;border:1px solid #667f54}
+ .quest .slot strong{flex:1;color:#f0efd7;max-height:none}
+ .quest .cubby{width:62px;height:62px;flex-shrink:0}
+ .quest .cubby img{width:49px;height:49px}
+ .quest .board,.spice .board{display:none}
+ .spice{--accent:#ffcd94;--edge:#aa6545;background:linear-gradient(160deg,#44261a,#251812)}
+ .spice .awning{height:8px;background:#aa6545;border:0}
+ .spice aside{background:linear-gradient(180deg,#573320,#301e15)}
+ .spice .goods{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .spice .slot{padding:10px;background:#3d271c;border:1px solid #aa6545}
+ .spice .cubby{background:#2e1c15;border-color:#aa6545}
  .organisation{--accent:#9ee3d7;--edge:#578f8e;--glow:#7dcab832;background:linear-gradient(160deg,#152d34,#0b2025)}
  .organisation .awning{height:8px;background:#578f8e;border:0}
- .organisation .goods{grid-template-columns:repeat(2,minmax(0,1fr))}
- .organisation .slot{flex-direction:row;text-align:left;gap:10px;padding:7px;background:#1a3840;border:1px solid #578f8e}
- .organisation .cubby{width:44px;height:44px;flex-shrink:0}
- .organisation .cubby img{width:36px;height:36px}
+ .organisation main{display:block}.organisation aside{display:none}.organisation .goods{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .organisation .slot{flex-direction:row;text-align:left;gap:15px;padding:18px;background:#1a3840;border:1px solid #578f8e}
+ .organisation .cubby{width:110px;height:110px;flex-shrink:0}
+ .organisation .cubby img{width:90px;height:90px}
  .organisation .board,.house .board{display:none}
- .organisation h1,.organisation .slot strong{color:#d4efe9}
+ .organisation h1,.organisation .slot strong{color:#d4efe9}.organisation .slot strong{font-size:16px;max-height:none}
  .exchange{--accent:#f5d18c;--edge:#ae8755;background:linear-gradient(160deg,#372b20,#17130f)}
  .exchange aside{background:linear-gradient(180deg,#473524,#251b14)}
- .exchange .cubby{background:#1d1710;border-color:#9c754a}
+ .exchange .cubby{width:100%;height:135px;background:#1d1710;border-color:#9c754a}.exchange .slot{width:100%}.exchange .cubby img{width:102px;height:102px}
  .house{--accent:#eed49a;--edge:#ae8a56;background:linear-gradient(160deg,#332c37,#191722)}
  .house .awning{height:8px;background:#ae8a56;border:0}
  .house aside{background:linear-gradient(180deg,#3c3142,#211a2b)}
