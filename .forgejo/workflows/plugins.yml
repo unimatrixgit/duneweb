@@ -56,6 +56,15 @@ jobs:
           path: plugin-artifacts/
           if-no-files-found: error
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test release installer failure recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install PyYAML==6.0.3
+          python -m unittest discover -s tools -p test_dunemenus_installer.py -v
       - name: Test and build the replacement DuneMenus plugin
         shell: bash
         run: |

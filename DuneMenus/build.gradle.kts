@@ -21,16 +21,6 @@ tasks.withType<JavaCompile> { options.encoding = "UTF-8" }
 tasks.jar { archiveFileName.set("DuneMenus.jar") }
 tasks.processResources {
     filesMatching("plugin.yml") { expand("version" to project.version) }
-    from("../website/web/assets/dunerealms-season-logo-v2.png") { into("mcgui") }
-    from("../DuneLobby/artwork/exchange.png") { into("mcgui/native") }
-    from("../website/web/assets/seals") {
-        include("house-aerdrecht-v1.png", "house-harkveen-v1.png", "house-korenholt-v1.png", "house-oordwijk-v1.png", "house-vrijduin-v1.png")
-        into("mcgui/native")
-    }
-    from("../website/web/assets/gui") {
-        include("mentat-atreides-v1.png", "mentat-harkonnen-v1.png", "mentat-corrino-v1.png", "mentat-ordos-v1.png", "mentat-fremen-v1.png")
-        into("mcgui/native")
-    }
 }
 
 tasks.test { useJUnitPlatform() }
