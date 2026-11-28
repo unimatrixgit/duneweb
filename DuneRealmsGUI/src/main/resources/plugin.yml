@@ -32,7 +32,8 @@ commands:
   drscoreboard:
     description: Toggle your private Personal XP, Reputation, bank and organisation scoreboard
   house:
-    description: Open the five-House allegiance selector
+    description: View Houses or declare your allegiance
+    usage: /house [house]
     aliases: [houses]
   mentat:
     description: Open your current House adviser
