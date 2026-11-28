@@ -1,4 +1,7 @@
 import {randomUUID,createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {normalizeClanImage} from '../control-panel/clan-emblems.mjs';
+import {HOUSE_MENTATS,MENTAT_NAMES,systemPortrait} from '../control-panel/public/cp-v2/cp-v2-mentat-portraits.mjs';
 import {gameAuthorized,json,validUuid} from './game-link.mjs';
 import {readGameNativeState} from './game-native-state.mjs';
 import {clanDeedAuthority,readClanDeed} from './clan-deeds.mjs';
@@ -19,7 +22,7 @@ export const GAME_ORGANISATION_SCHEMA=`CREATE TABLE IF NOT EXISTS jarvis_game_or
 const arrays={clan:'clans',company:'companies',protected:'offices'};
 const hash=input=>createHash('sha256').update(JSON.stringify(input)).digest('hex');
 const first=(store,sql,args=[])=>store.first?store.first(sql,args):store.query(sql,args).then(rows=>rows[0]||null);
-export function createGameOrganisations(db,keys,{clock=Date.now,readState=()=>readGameNativeState(db),bank=null,extraWars=async()=>[]}={}){
+export function createGameOrganisations(db,keys,{clock=Date.now,readState=()=>readGameNativeState(db),bank=null,extraWars=async()=>[],normalizeLogo=normalizeClanImage}={}){
  const reader=tx=>{const r=boardReadStore(tx,db);r.readSnapshot=undefined;return r;};
  const currentWars=async tx=>[...await createRebellionQuests(reader(tx),null,{clock}).nativeWars(),...await extraWars()];
  async function claimPlan(kind,id,tier){if(!bank)throw fail('The claim entitlement bank is unavailable.',503);const paid=await bank.first('SELECT tier FROM pb_claim_entitlements WHERE entity_id=?',[entityId(kind,id)]);const plan=claimTariffs(kind).find(p=>p.code===(paid?.tier||tier));if(!plan)throw fail('The registered claim entitlement requires review.');return plan;}
@@ -130,7 +133,29 @@ export function createGameOrganisations(db,keys,{clock=Date.now,readState=()=>re
    }return result;
   }return {ok:true,pending:false};
  }
- return {list,execute,arrival};
+ async function branding(input){
+  const user=await actor(db,input.uuid);
+  const current=await permission(db,user,input.kind,input.id);
+  if(!current.member)throw fail('Current organisation membership is required.',403);
+  let logoPng=null,mentat=null;
+  if(input.kind==='protected'){
+   const office=PUBLIC_OFFICES.find(o=>politicalOfficeId(o.key)===input.id);
+   const advisor=HOUSE_MENTATS[office.key]||HOUSE_MENTATS[office.faction];
+   if(advisor)mentat={name:MENTAT_NAMES[advisor],portrait:systemPortrait(advisor).cell};
+   if(typeof office.art==='string'&&/^[a-z0-9_-]+\.(?:png|webp)$/.test(office.art)){
+    try{
+     const source=await readFile(new URL('../web/assets/seals/'+office.art,import.meta.url));
+     logoPng=(await normalizeLogo(source,{png:true})).toString('base64');
+    }catch{/* Keep the menu available if its emblem is missing. */}
+   }
+  }else{
+   const query=input.kind==='clan'?'SELECT image_blob FROM site_clan_emblems WHERE clan_id=?':'SELECT image_blob FROM site_company_emblems WHERE company_id=?';
+   const logo=await first(db,query,[input.id]);
+   if(logo?.image_blob)try{logoPng=(await normalizeLogo(logo.image_blob,{png:true})).toString('base64');}catch{/* Keep the menu available. */}
+  }
+  return {ok:true,logoPng,mentat};
+ }
+ return {list,execute,arrival,branding};
 }
 export function createGameOrganisationsAPI(db,keys,settings,options={}){
  const service=keys?createGameOrganisations(db,keys,options):null;
@@ -141,7 +166,11 @@ export function createGameOrganisationsAPI(db,keys,settings,options={}){
   if(new URL(request.url).search||!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))return json({message:'Invalid request'},400);
   const raw=await request.text();if(raw.length>4096)return json({message:'Request too large'},413);
   let b;try{b=JSON.parse(raw);}catch{return json({message:'Invalid JSON'},400);}
-  if(!b||!validUuid(b.uuid)||!['list','set-home','expand-claim','travel-home','war-transport','arrive','delivered'].includes(b.action))return json({message:'Invalid fields'},400);
+  if(!b||!validUuid(b.uuid)||!['list','branding','set-home','expand-claim','travel-home','war-transport','arrive','delivered'].includes(b.action))return json({message:'Invalid fields'},400);
+  if(b.action==='branding'){
+   if(Object.keys(b).sort().join(',')!=='action,id,kind,uuid'||!Object.hasOwn(arrays,b.kind)||!validUuid(b.id))return json({message:'Invalid branding fields'},400);
+   try{return json(await service.branding(b));}catch(error){return json({message:error.status?error.message:'Organisation branding is temporarily unavailable'},error.status||503);}
+  }
   if(b.action==='delivered'&&!validUuid(b.requestId))return json({message:'Invalid delivery reference'},400);
   const fields=b.action==='list'?['action','uuid']:['arrive','delivered'].includes(b.action)?['action','uuid','server',...(b.action==='delivered'?['requestId']:[])]:['action','uuid','kind','id','requestId','authorityVersion',...(['set-home','expand-claim'].includes(b.action)?['location','expectedRevision','confirmed',...(b.action==='expand-claim'?['direction']:[])]:b.action==='war-transport'?['warKeyId']:[])];
   if(b.action==='expand-claim'&&(!CLAIM_DIRECTIONS.includes(b.direction)||b.confirmed!==true||!Number.isSafeInteger(b.expectedRevision)||b.expectedRevision<1))return json({message:'Confirm a valid expansion and current estate revision'},400);

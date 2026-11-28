@@ -26,6 +26,7 @@ final class SharedGameApi implements AutoCloseable {
  JsonObject home(JsonObject data)throws Exception{return post("/internal/game/home",data,16384,true);}
  JsonObject warMuster(JsonObject data)throws Exception{return post("/internal/game/war-muster",data,2000000,true);}
  JsonObject wars(JsonObject data)throws Exception{return post("/internal/game/wars",data,2000000,true);}
+ JsonObject organisationBranding(JsonObject data)throws Exception{return post("/internal/game/organisations",data,131072);}
  JsonObject organisation(JsonObject data)throws Exception {return post("/internal/game/organisations",data);}
   JsonObject homeCleanup(JsonObject data)throws Exception{return post("/internal/game/home-relocation",data);}
  JsonObject quests(JsonObject data)throws Exception {return post("/internal/game/quests",data);}

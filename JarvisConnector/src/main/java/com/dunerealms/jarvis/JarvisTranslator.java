@@ -178,6 +178,14 @@ public final class JarvisTranslator extends JavaPlugin implements Listener {
     public JsonObject requestOrganisations(UUID player)throws Exception {
         var q=new JsonObject();q.addProperty("action","list");q.addProperty("uuid",player.toString());return api.organisation(q);
     }
+    public JsonObject requestOrganisationBranding(UUID player,String kind,UUID id)throws Exception {
+        var request=new JsonObject();
+        request.addProperty("action","branding");
+        request.addProperty("uuid",player.toString());
+        request.addProperty("kind",kind);
+        request.addProperty("id",id.toString());
+        return api.organisationBranding(request);
+    }
     public CompletableFuture<JsonObject> organisationAction(org.bukkit.entity.Player player,JsonObject shown){
         if(!Bukkit.isPrimaryThread()||!isEnabled()||!player.isOnline())return CompletableFuture.failedFuture(new IllegalStateException("Player unavailable"));
         var input=shown.deepCopy();input.addProperty("uuid",player.getUniqueId().toString());
