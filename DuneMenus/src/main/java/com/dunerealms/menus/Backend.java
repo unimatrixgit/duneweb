@@ -32,8 +32,7 @@ public interface Backend {
     record Member(UUID id, String name, String role) {}
     /** state is one of ACTIVE, AVAILABLE, DONE. */
     record TurnIn(String action, String role, String metric, String label, int quantity) {}
-    record Mission(String id, String title, Material icon, String state, int percent, boolean claimable,
-                   String summary, Long revision, TurnIn turnIn, boolean starterEquipmentAvailable) {}
+    record Mission(String id, String title, Material icon, String state, int percent, boolean claimable, String summary, Long revision, TurnIn turnIn) {}
     record Spice(int carried, int guildCount, int smugglerCount, boolean guildEnabled, boolean smugglerEnabled, int pendingCount) {}
     /** roster has 8 entries; blank = empty slot. */
     record War(String title, List<String> roster, List<String> status, boolean canLaunch, boolean editable, UUID draftId) {}
@@ -73,7 +72,6 @@ public interface Backend {
     // ---- missions ----
     default CompletableFuture<List<Mission>> missions(Player p) { return na(); }
     default CompletableFuture<Result> missionTurnIn(Player p, Mission mission) { return na(); }
-    default CompletableFuture<Result> starterEquipment(Player p, Mission mission, String operation) { return na(); }
     default CompletableFuture<Result> missionAction(Player p, Mission mission, boolean claim) { return na(); }
     // ---- spice (channel is "guild" | "smuggler") ----
     default CompletableFuture<Spice> spice(Player p) { return na(); }

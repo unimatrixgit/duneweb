@@ -30,17 +30,6 @@ final class MissionsMenu extends Menu {
         tab(3, Material.EMERALD, "Completed", "DONE");
         back(45);
         load(backend().missions(player), all -> {
-            for (var mission : all) {
-                if (!mission.starterEquipmentAvailable()) continue;
-                switch (mission.id()) {
-                    case "personal:S1-H-01" -> starter(5, Material.NETHERITE_CHESTPLATE, "Collect starter kit", mission, "obtain");
-                    case "personal:S1-H-02" -> {
-                        starter(6, Material.IRON_INGOT, "Prepare repair parts", mission, "parts");
-                        starter(7, Material.ANVIL, "Surrender starter kit and parts", mission, "repair");
-                    }
-                    default -> { }
-                }
-            }
             List<Backend.Mission> list = all.stream().filter(m -> m.state().equals(filter)).toList();
             int from = page * PER_PAGE;
             for (int i = 0; i < PER_PAGE && from + i < list.size(); i++) row(i + 1, list.get(from + i));
@@ -48,10 +37,6 @@ final class MissionsMenu extends Menu {
             if (page > 0) put(48, Ui.item(Material.ARROW, "<gray>◀ Previous"), t -> { page--; redraw(); });
             if (from + PER_PAGE < list.size()) put(50, Ui.item(Material.ARROW, "<gray>Next ▶"), t -> { page++; redraw(); });
         });
-    }
-
-    private void starter(int slot, Material icon, String label, Backend.Mission mission, String operation) {
-        put(slot, Ui.item(icon, "<gold>" + label), click -> act(backend().starterEquipment(player, mission, operation)));
     }
 
     private void row(int r, Backend.Mission m) {

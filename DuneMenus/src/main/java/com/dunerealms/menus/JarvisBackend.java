@@ -600,8 +600,7 @@ final class JarvisBackend implements Backend, Listener {
                 long progress = row.has("progress") ? row.get("progress").getAsLong() : 0;
                 int percent = target <= 0 ? 0 : (int)Math.max(0, Math.min(100, Math.round(progress * 100d / target)));
                 result.add(new Mission(kind+":"+text(row,"id"), display(row,"title"), Material.WRITABLE_BOOK,
-                    state, percent, claim, display(row,"objective"), revision(row), kind.equals("pol") ? turnIn(row) : null,
-                    kind.equals("personal") && starterEquipmentAvailable(row)));
+                    state, percent, claim, display(row,"objective"), revision(row), kind.equals("pol") ? turnIn(row) : null));
             }
             return List.copyOf(result);
         });
@@ -666,47 +665,6 @@ final class JarvisBackend implements Backend, Listener {
                 }
             });
         });
-    }
-
-    static boolean starterEquipmentAvailable(JsonObject row) {
-        return !websiteOnly(row)
-                && Set.of("S1-H-01", "S1-H-02").contains(text(row, "id"))
-                && (yes(row, "canStart") || Set.of("active", "completed", "claimed").contains(text(row, "state")));
-    }
-
-    @Override public CompletableFuture<Result> starterEquipment(Player player, Mission mission, String operation) {
-        String definition = switch (operation) {
-            case "obtain" -> "S1-H-01";
-            case "parts", "repair" -> "S1-H-02";
-            default -> "";
-        };
-        if (definition.isEmpty() || !mission.id().equals("personal:" + definition))
-            return CompletableFuture.completedFuture(Result.no("This starter equipment action is unavailable."));
-        UUID owner = player.getUniqueId();
-        return once(player, () -> remote(player, () -> {
-            for (var entry : quests(owner, "personal")) {
-                var row = entry.getAsJsonObject();
-                if (!definition.equals(text(row, "id"))) continue;
-                if (!starterEquipmentAvailable(row) || !java.util.Objects.equals(mission.revision(), revision(row)))
-                    throw new IOException("The mission changed. Reopen your journal.");
-                var request = action("prepare_starter");
-                request.addProperty("kind", "personal");
-                request.addProperty("definitionId", definition);
-                request.addProperty("operation", operation);
-                request.addProperty("access", "journal");
-                request.addProperty("requestId", UUID.randomUUID().toString());
-                request.addProperty("confirmed", true);
-                return accepted(jarvis.requestQuests(owner, request));
-            }
-            throw new IOException("The starter mission is no longer available.");
-        }).thenApply(permit -> {
-            try {
-                jarvis.starterKit(player, permit);
-                return Result.yes("Starter equipment action submitted.");
-            } catch (Exception failure) {
-                return Result.no(failure.getMessage() == null ? "Reopen the starter mission and try again." : failure.getMessage());
-            }
-        }));
     }
 
     @Override public CompletableFuture<Result> missionAction(Player player, Mission mission, boolean claim) {
