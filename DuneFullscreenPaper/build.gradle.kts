@@ -5,7 +5,7 @@ plugins {
 
 dependencies {
     paperweight.paperDevBundle("26.2.build.135-stable")
-    compileOnly(files("../DuneRealmsGUI/build/libs/DunerealmsGUI.jar"))
+    compileOnly(files("../DuneMenus/build/libs/DuneMenus.jar"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

@@ -1,6 +1,6 @@
 package com.dunerealms.fullscreen;
 
-import com.dunerealms.gui.DecisionsViewTransport;
+import com.dunerealms.services.DecisionsViewTransport;
 import io.papermc.paper.ServerBuildInfo;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.ServicePriority;

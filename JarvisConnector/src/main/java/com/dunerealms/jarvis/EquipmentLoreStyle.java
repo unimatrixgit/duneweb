@@ -29,7 +29,7 @@ final class EquipmentLoreStyle implements Listener {
  @EventHandler(priority=EventPriority.MONITOR) public void joined(PlayerJoinEvent event){later(event.getPlayer());}
  @EventHandler(priority=EventPriority.MONITOR) public void left(PlayerQuitEvent event){panelsLoaded.remove(event.getPlayer().getUniqueId());}
  @EventHandler(priority=EventPriority.MONITOR) public void pack(PlayerResourcePackStatusEvent event){
-  var file=new java.io.File(plugin.getDataFolder().getParentFile(),"DunerealmsGUI/gui-pack.yml");
+  var file=new java.io.File(plugin.getDataFolder().getParentFile(),"DuneMenus/gui-pack.yml");
   var data=org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
   if(!event.getID().toString().equals(data.getString("id","")))return;
   if(event.getStatus()==PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED){panelsLoaded.add(event.getPlayer().getUniqueId());later(event.getPlayer());}

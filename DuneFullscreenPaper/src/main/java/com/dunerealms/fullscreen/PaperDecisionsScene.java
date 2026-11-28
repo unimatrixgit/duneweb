@@ -1,6 +1,6 @@
 package com.dunerealms.fullscreen;
 
-import com.dunerealms.gui.DecisionsViewTransport;
+import com.dunerealms.services.DecisionsViewTransport;
 import java.util.function.IntConsumer;
 
 import java.awt.Color;

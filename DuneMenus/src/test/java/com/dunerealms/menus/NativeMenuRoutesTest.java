@@ -18,4 +18,12 @@ class NativeMenuRoutesTest {
         assertNull(NativeMenuRoutes.menuFor("duneess:duneess", new String[]{"balance"}));
         assertNull(NativeMenuRoutes.menuFor("duneess:exchange", new String[]{"collect"}));
     }
+
+    @Test void routesServicesWithoutReplacingEssentialsOrClanMembership() {
+        assertEquals("dm", NativeMenuRoutes.duneService(new String[]{"menu", "travel"}));
+        assertEquals("house", NativeMenuRoutes.duneService(new String[]{"FACTION"}));
+        assertEquals("clan", NativeMenuRoutes.duneService(new String[]{"clan"}));
+        assertNull(NativeMenuRoutes.duneService(new String[]{"clan", "invite", "player"}));
+        assertNull(NativeMenuRoutes.duneService(new String[]{"home", "sietch"}));
+    }
 }

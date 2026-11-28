@@ -2,24 +2,16 @@ package com.dunerealms.menus;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import org.bukkit.NamespacedKey;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
-import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.persistence.PersistentDataType;
 
 final class MenuListener implements Listener {
-    private static final NamespacedKey QUEST_CHARACTER = new NamespacedKey("dunerealms", "quest_character");
-    private static final Set<String> WAR_MARSHAL_WORLDS =
-            Set.of("arrakis", "caladan", "giedi_prime", "guild_lobby", "kaitain", "sigma_draconis_iv");
     private final Map<UUID, Long> last = new HashMap<>();
     private final DuneMenusPlugin plugin;
 
@@ -44,18 +36,6 @@ final class MenuListener implements Listener {
                 || !isCodex(event.getItem()) || !event.getPlayer().hasPermission("dunemenus.use")) return;
         event.setCancelled(true);
         plugin.create("hub", event.getPlayer(), null).open();
-    }
-
-    @EventHandler(priority = org.bukkit.event.EventPriority.HIGH, ignoreCancelled = true)
-    public void openWarMarshal(PlayerInteractEntityEvent event) {
-        var player = event.getPlayer();
-        if (!(event.getRightClicked() instanceof org.bukkit.entity.LivingEntity)
-                || !WAR_MARSHAL_WORLDS.contains(player.getWorld().getName())
-                || !"war_marshal".equals(event.getRightClicked().getPersistentDataContainer().get(
-                        QUEST_CHARACTER, PersistentDataType.STRING))
-                || !player.hasPermission("dunemenus.use")) return;
-        event.setCancelled(true);
-        if (event.getHand() == EquipmentSlot.HAND) plugin.create("war", player, null).open();
     }
 
     @EventHandler

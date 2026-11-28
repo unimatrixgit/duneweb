@@ -331,27 +331,6 @@ final class JarvisBackend implements Backend, Listener {
         }
     }
 
-    void refreshNameplate(Player player, PublicNameplates nameplates) {
-        UUID owner = player.getUniqueId();
-        UUID world = player.getWorld().getUID();
-        remote(player, () -> accepted(jarvis.requestHouse(owner, null, 0, null))).whenComplete((briefing, error) -> {
-            if (!nameplates.isRendering() || !player.isOnline() || !world.equals(player.getWorld().getUID())) return;
-            String faction = null;
-            String houseName = null;
-            if (error == null && briefing.has("choices") && briefing.get("choices").isJsonArray()) {
-                String selection = text(briefing, "selection");
-                for (var choice : briefing.getAsJsonArray("choices")) {
-                    var row = choice.getAsJsonObject();
-                    if (selection.isBlank() || !selection.equals(text(row, "id"))) continue;
-                    faction = selection;
-                    houseName = text(row, "name");
-                    break;
-                }
-            }
-            nameplates.update(player, briefing, faction, houseName);
-        });
-    }
-
     @Override public CompletableFuture<String> mentat(Player player) {
         UUID owner=player.getUniqueId();
         return remote(player,()->{

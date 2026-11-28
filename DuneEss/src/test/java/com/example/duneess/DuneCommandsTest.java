@@ -23,7 +23,7 @@ class DuneCommandsTest {
         var invite = destination(server, enabledPlugin, "jarvistranslator:invite");
         var pay = destination(server, enabledPlugin, "jarvistranslator:pay");
         var home = destination(server, enabledPlugin, "duneess:home");
-        var house = destination(server, enabledPlugin, "dunerealmsgui:house");
+        var house = destination(server, enabledPlugin, "dunemenus:house");
         var menu = destination(server, enabledPlugin, "dunemenus:dm");
         var core = destination(server, enabledPlugin, "dunecore:dune");
 
