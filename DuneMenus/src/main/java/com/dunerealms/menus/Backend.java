@@ -38,7 +38,7 @@ public interface Backend {
     record Decision(String id, String title, Material icon, String cost, String effect, boolean allowed, String npcRole, String sourceAccount, String feeMinor) {}
     record House(String id, String name, String motto, Material banner, int version) {}
     /** Rihla account. reservedMinor = amount+tax locked by pending outgoing transfers. collectableMinor = incoming transfers waiting to be collected. */
-    record Account(String accountNo, long balanceMinor, long reservedMinor, long collectableMinor) {}
+    record Account(String accountNo, Long postbankAvailableMinor, long reservedMinor, long collectableMinor) {}
     /** direction is "OUT" (you sent it, still pending, cancellable) or "IN" (waiting for you to collect). taxMinor is only set for OUT. */
     record Transfer(String id, String direction, String counterparty, long amountMinor, long taxMinor, String when) {}
     record Refit(boolean possible, String itemName, Material icon, List<String> costs, String note, UUID quoteId) {}

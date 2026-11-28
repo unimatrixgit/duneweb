@@ -128,7 +128,7 @@ final class JarvisBackend implements Backend, Listener {
                 request.addProperty("voucher",voucher.riaId());
                 request.addProperty("requestId",UUID.randomUUID().toString());
                 var row=accepted(jarvis.requestRihla(actor,request));
-                return Result.yes("Credited "+Ui.dm(money(row,"amountMinor"))+" to your Rihla account.");
+                return Result.yes("Credited "+Ui.dm(money(row,"amountMinor"))+" to your Postbank account.");
             }));
         }
         var pieces=change(voucher.amountMinor());
@@ -205,7 +205,7 @@ final class JarvisBackend implements Backend, Listener {
         UUID actor=player.getUniqueId();
         return remote(player,()->{
             var state=accepted(jarvis.requestRihla(actor,action("read")));
-            return new Account(text(state,"accountNo"),money(state,"balanceMinor"),
+            return new Account(text(state,"accountNo"),text(state,"availableMinor").isBlank()?null:money(state,"availableMinor"),
                 money(state,"reservedMinor"),money(state,"collectableMinor"));
         });
     }

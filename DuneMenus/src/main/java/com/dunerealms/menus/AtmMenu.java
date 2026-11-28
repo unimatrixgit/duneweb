@@ -96,9 +96,9 @@ final class AtmMenu extends Menu {
                         "<yellow>Click to show in chat")),
                 c -> { if (issued != null) player.sendMessage(Ui.text("<gold>RIA ID: <click:copy_to_clipboard:'" + issued + "'><white><u>" + issued + "</u></click>")); });
         } else {
-            put(29, Ui.item(Material.NAME_TAG, "<gold><b>Your account", "<gray>Loading…"));
-            load(backend().bankAccount(player), a -> put(29, Ui.item(Material.NAME_TAG, "<gold><b>Your account",
-                    "<white>" + a.accountNo(), "<gray>Balance: <white>" + Ui.dm(a.balanceMinor()))));
+            put(29, Ui.item(Material.NAME_TAG, "<gold><b>Rihla reference", "<gray>Loading…"));
+            load(backend().bankAccount(player), a -> put(29, Ui.item(Material.NAME_TAG, "<gold><b>Rihla reference",
+                    "<white>" + a.accountNo(), "<gray>Postbank available: <white>" + (a.postbankAvailableMinor()==null?"Unavailable":Ui.dm(a.postbankAvailableMinor())))));
         }
     }
 

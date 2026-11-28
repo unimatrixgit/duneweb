@@ -31,10 +31,10 @@ final class BankMenu extends Menu {
         put(47, Ui.item(Material.BOOK, "<aqua>Statement", "<gray>Opens your full statement in User CP"), t -> {
             player.sendMessage(Ui.text("<gold>Your statement: <click:open_url:'https://cp.dunerealms.com/#bank/bank-overview'><aqua><u>open User CP</u></click>"));
         });
-        put(11, Ui.item(Material.NAME_TAG, "<gold><b>Your account", "<gray>Loading…"));
+        put(11, Ui.item(Material.NAME_TAG, "<gold><b>Rihla reference", "<gray>Loading…"));
         load(backend().bankAccount(player), a -> {
-            put(11, Ui.item(Material.NAME_TAG, "<gold><b>Your account", "<gray>Account: <white>" + a.accountNo()));
-            put(20, Ui.glow(Ui.item(Material.GOLD_BLOCK, "<gold><b>Balance", "<white>" + Ui.dm(a.balanceMinor()))));
+            put(11, Ui.item(Material.NAME_TAG, "<gold><b>Rihla reference", "<gray>Account: <white>" + a.accountNo()));
+            put(20, Ui.glow(Ui.item(Material.GOLD_BLOCK, "<gold><b>Postbank available", "<white>" + (a.postbankAvailableMinor()==null?"Unavailable":Ui.dm(a.postbankAvailableMinor())))));
             put(29, Ui.item(Material.IRON_BARS, "<gray>Reserved for transfers", "<white>" + Ui.dm(a.reservedMinor()), "<dark_gray>Amount plus tax, until collected"));
             var collect = Ui.item(Material.CHEST, "<green><b>Collect transfers", "<gray>Waiting: <gold>" + Ui.dm(a.collectableMinor()),
                     a.collectableMinor() > 0 ? "<yellow>Click to collect everything" : "<dark_gray>Nothing waiting");

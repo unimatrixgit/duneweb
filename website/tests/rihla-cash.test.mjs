@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {BankFixture} from './postbank-fixture.mjs';
-import {ensureRihlaAccount,RIHLA_SCHEMA} from '../node/rihla.mjs';
+import {RIHLA_SCHEMA} from '../node/rihla.mjs';
+import {rihlaPostbankFixture} from './rihla-postbank-fixture.mjs';
 import {createRihlaCashLedger,RIHLA_CASH_SCHEMA} from '../node/rihla-cash.mjs';
 
 test('funded notes issue once and only exact committed native surrender creates a private RIA voucher',async()=>{
@@ -15,10 +16,11 @@ test('funded notes issue once and only exact committed native surrender creates 
   const withdrawal='10000000-0000-0000-0000-000000000004';
   const deposit='10000000-0000-0000-0000-000000000005';
   const next='10000000-0000-0000-0000-000000000006';
+  const fixture=await rihlaPostbankFixture(bank,[actor,other]);
+  await fixture.addAccount('sys_rihla_test');
+  await fixture.fund(actor,1000);
   const receipts=new Map();
-  const cash=createRihlaCashLedger(bank,{readReceipt:(_tx,id)=>receipts.get(id),clock:()=>100});
-  await ensureRihlaAccount(bank,actor.id);
-  await bank.query('UPDATE ria_accounts SET balance_minor=1000 WHERE owner_id=?',[actor.id]);
+  const cash=createRihlaCashLedger(bank,{readReceipt:(_tx,id)=>receipts.get(id),postbank:fixture.postbank,clock:()=>100});
   const prepare=(requestId,direction,pieces,owner=actor)=>cash(owner,{action:'cash_prepare',uuid,server,requestId,direction,pieces});
   const settle=(requestId,owner=actor)=>cash(owner,{action:'cash_settle',uuid,server,requestId});
   const nativeReceipt=permit=>({actor_uuid:uuid,kind:permit.action.replace('prepare_','').replace('_','-'),
@@ -28,6 +30,9 @@ test('funded notes issue once and only exact committed native surrender creates 
   await assert.rejects(prepare(next,'withdraw',['coin_1dm_gold']),/Invalid cash denomination/);
   const plan=await prepare(withdrawal,'withdraw',['note_5','coin_001']);
   assert.equal(plan.amountMinor,'501');
+  const held=await fixture.account(actor);
+  assert.equal(held.balance_minor,1000);
+  assert.equal(held.reserved_minor,501);
   assert.deepEqual((await prepare(withdrawal,'withdraw',['coin_001','note_5'])).pieces,plan.pieces);
   await assert.rejects(prepare(next,'deposit',plan.pieces,other),/unknown, spent or already held/);
   await assert.rejects(settle(withdrawal),/exact committed native cash receipt/);
@@ -36,7 +41,7 @@ test('funded notes issue once and only exact committed native surrender creates 
   receipts.set(withdrawal,nativeReceipt(plan));
   const issuance=await Promise.all([settle(withdrawal),settle(withdrawal)]);
   assert.deepEqual(issuance.map(view=>view.state),['committed','committed']);
-  assert.equal((await bank.first('SELECT balance_minor FROM ria_accounts WHERE owner_id=?',[actor.id])).balance_minor,499);
+  assert.equal((await fixture.account(actor)).balance_minor,499);
   await assert.rejects(prepare(deposit,'deposit',[...plan.pieces,plan.pieces[0]]),/Duplicate cash serial/);
   const surrender=await prepare(deposit,'deposit',plan.pieces);
   assert.equal(surrender.voucher,null);
@@ -55,7 +60,7 @@ test('funded notes issue once and only exact committed native surrender creates 
   assert.deepEqual(redeemed.map(result=>result.state),['redeemed','redeemed']);
   await assert.rejects(cash(other,lookup),/unavailable/);
   await assert.rejects(cash(actor,{...redeem,uuid}),/unavailable/);
-  assert.equal((await bank.first('SELECT balance_minor FROM ria_accounts WHERE owner_id=?',[other.id])).balance_minor,501);
+  assert.equal((await fixture.account(other)).balance_minor,501);
   const ids=Array.from({length:3},(_,index)=>'10000000-0000-0000-0000-00000000001'+index);
   const native=(actorId,action,requestId,details={})=>cash(actorId,{action,uuid:otherUuid,server,requestId,...details});
   const receiptOnSecondPlayer=permit=>({...nativeReceipt(permit),actor_uuid:otherUuid});
@@ -78,18 +83,18 @@ test('funded notes issue once and only exact committed native surrender creates 
   receipts.set(ids[2],receiptOnSecondPlayer(cashPlan));
   assert.equal((await native(other,'cash_settle',ids[2])).state,'committed');
   assert.equal((await native(other,'cash_settle',ids[2])).state,'committed');
-  assert.equal((await bank.first('SELECT balance_minor FROM ria_accounts WHERE owner_id=?',[other.id])).balance_minor,1);
+  assert.equal((await fixture.account(other)).balance_minor,1);
   const stopped='10000000-0000-0000-0000-000000000020';
   const stoppedPlan=await native(other,'cash_prepare',stopped,{direction:'withdraw',pieces:['coin_001']});
   const abort=await native(other,'cash_prepare_abort',stopped);
   assert.equal(abort.abort,true);
   assert.equal(abort.fingerprint,stoppedPlan.fingerprint);
-  assert.equal((await bank.first('SELECT reserved_minor FROM ria_accounts WHERE owner_id=?',[other.id])).reserved_minor,1);
+  assert.equal((await fixture.account(other)).reserved_minor,1);
   await assert.rejects(native(other,'cash_settle',stopped),/exact committed native cash receipt/);
   receipts.set(stopped,{...receiptOnSecondPlayer(abort),kind:'rihla-withdraw-void',listing_id:0});
   assert.equal((await native(other,'cash_settle',stopped)).state,'aborted');
   assert.equal((await native(other,'cash_settle',stopped)).state,'aborted');
-  const afterAbort=await bank.first('SELECT balance_minor,reserved_minor FROM ria_accounts WHERE owner_id=?',[other.id]);
+  const afterAbort=await fixture.account(other);
   assert.equal(afterAbort.balance_minor,1);
   assert.equal(afterAbort.reserved_minor,0);
   assert.equal((await bank.first('SELECT state FROM ria_cash_pieces WHERE serial=?',[stoppedPlan.pieces[0].serial])).state,'void');
