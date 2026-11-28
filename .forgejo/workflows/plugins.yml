@@ -55,3 +55,16 @@ jobs:
           name: DuneRealms-Plugins
           path: plugin-artifacts/
           if-no-files-found: error
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build optional Paper 26.2 fullscreen provider
+        shell: bash
+        run: gradle --no-daemon -p DuneFullscreenPaper test jar
+      - uses: actions/upload-artifact@v3
+        with:
+          name: DuneRealms-Fullscreen-Paper-Development
+          path: DuneFullscreenPaper/build/libs/DuneFullscreenPaper.jar
+          if-no-files-found: error
