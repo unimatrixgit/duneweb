@@ -7,6 +7,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import com.google.gson.JsonParser;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -19,6 +20,7 @@ import org.bukkit.persistence.PersistentDataType;
 final class PlanetItemArtwork {
  private static final Set<Material> CUBE_ITEMS=loadCubeItems();
  private static final Map<String,String> PROFILES=loadProfiles();
+ private static final List<String> RECIPE_ORIGINS=PROFILES.keySet().stream().sorted().toList();
 
  private PlanetItemArtwork(){}
 
@@ -43,6 +45,8 @@ final class PlanetItemArtwork {
    meta.setItemModel(null);
   }
  }
+
+ static List<String> recipeOrigins(){return RECIPE_ORIGINS;}
 
  static String profile(String origin){
   return origin==null?null:PROFILES.get(origin);
