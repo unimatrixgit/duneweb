@@ -1,5 +1,7 @@
 package com.dunerealms.gui;
 
+import com.dunerealms.npc.PolQuestNpc;
+
 import com.google.gson.*;
 import java.util.*;
 import java.util.function.*;

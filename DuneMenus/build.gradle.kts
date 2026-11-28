@@ -16,6 +16,7 @@ dependencies {
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
 }
 java { toolchain.languageVersion.set(JavaLanguageVersion.of(21)) }
+sourceSets.main { java.srcDir("../gui-common/src/main/java/com/dunerealms/npc") }
 tasks.withType<JavaCompile> { options.encoding = "UTF-8" }
 tasks.jar { archiveFileName.set("DuneMenus.jar") }
 tasks.processResources { filesMatching("plugin.yml") { expand("version" to project.version) } }
