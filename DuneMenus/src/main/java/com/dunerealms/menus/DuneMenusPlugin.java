@@ -19,6 +19,7 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
             "spice", "war", "mentat", "lore", "politics", "house", "equipment", "bank", "atm", "withdraw");
     private static final String PACK_CONTROL = "dunerealms:pack_control";
     private Backend backend;
+    private NativeMenuRoutes nativeRoutes;
     private final Map<Player, String> loadedPacks = new HashMap<>();
     private final Map<UUID, Menu> openMenus = new HashMap<>();
 
@@ -53,6 +54,11 @@ public final class DuneMenusPlugin extends JavaPlugin implements TabExecutor {
         getServer().getPluginManager().registerEvents(new ChatPrompt(this), this);
         getCommand("dm").setExecutor(this);
         getCommand("dm").setTabCompleter(this);
+        getServer().getScheduler().runTask(this, () -> nativeRoutes = new NativeMenuRoutes(this));
+    }
+
+    @Override public void onDisable() {
+        if (nativeRoutes != null) nativeRoutes.close();
     }
 
     Backend backend() { return backend; }
