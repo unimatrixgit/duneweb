@@ -7,7 +7,9 @@ import {profiles,textureEntries,zip} from './build-planet-texture-packs.mjs';
 
 const texturePrefix='assets/minecraft/textures/';
 const packPrefix='assets/dunerealms/textures/planets/';
-const cubeItems=['stone','sand','red_sand','cobblestone','dirt','oak_planks'];
+const cubeItems=fs.readFileSync(new URL('../JarvisConnector/src/main/resources/planet-cube-items.txt',import.meta.url),'utf8')
+ .split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+if(new Set(cubeItems).size!==cubeItems.length||cubeItems.some(item=>!/^[a-z0-9_]+$/.test(item)))throw Error('Invalid planet cube item catalogue');
 const json=value=>Buffer.from(JSON.stringify(value));
 const hash=(algorithm,bytes)=>createHash(algorithm).update(bytes).digest('hex');
 
@@ -27,10 +29,11 @@ export function centralPackEntries(base){
   }
   for(const material of cubeItems){
    const id=planet+'/'+material;
-   if(!merged.has(packPrefix+planet+'/block/'+material+'.png'))throw Error('Missing planet item texture: '+id);
+   const palette=planet+'/block/'+material;
+   const texture=merged.has(packPrefix+palette+'.png')?'dunerealms:planets/'+palette:'minecraft:block/'+material;
    merged.set('assets/dunerealms/items/planets/'+id+'.json',json({model:{type:'minecraft:model',model:'dunerealms:item/planets/'+id}}));
    merged.set('assets/dunerealms/models/item/planets/'+id+'.json',json({
-    parent:'minecraft:block/cube_all',textures:{all:'dunerealms:planets/'+planet+'/block/'+material}
+    parent:'minecraft:block/cube_all',textures:{all:texture}
    }));
   }
  }
