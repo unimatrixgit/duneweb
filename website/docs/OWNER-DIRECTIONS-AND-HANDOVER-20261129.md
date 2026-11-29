@@ -167,8 +167,8 @@ that restyle as fulfilment of the replacement requirement.
   the old combined MC remote and has a divergent worktree HEAD. Do not reset
   that worktree. The trigger and builder now pin the canonical web main fetch
   in committed source, and the build emits a hashed operational-script package.
-  Bootstrap installation remains pending until the exact package passes CI;
-  record its installed hashes when performed. No SSH mutation is claimed yet.
+  Bootstrap installation completed from the exact tested CI package, as recorded
+  below. The divergent staging worktree was preserved.
 - Existing actual functions, NPC callbacks, JARVIS integration and earned
   player progress must survive the interface replacement. Validate mappings,
   artifact hashes, installed versions and in-game operation before claiming
@@ -187,3 +187,29 @@ that restyle as fulfilment of the replacement requirement.
 - Keep the plugin chat moving on the actual GUI replacement, not the already
   rejected old-renderer restyle. Do not deploy through the incompatible
   historical installer or fabricate a fleet path.
+
+## Verified operational bootstrap, 29 November 2026
+
+The coordinating chat installed only the two existing deployment entrypoints
+from CI913/API974 artifact6467, `DuneRealms-Website-Operations`, built from
+`4f6b49918b65b126baeab43fbc9db4d9959866cc`. Downloaded ZIP SHA256:
+`4e7a58084e942f5d63254cc23b5b2ab2267875ec46220e5b22c939a4e4070d05`.
+
+The archive's exact file list, source repository/commit, sizes and per-file
+hashes were verified against the committed source and manifest, then checked
+again on the server. Both scripts passed `bash -n`. The build service was
+inactive. Atomic replacements were root-owned mode0755, and their installed
+bytes matched the artifact. No staging worktree reset, application publication,
+role/account change or game-server change occurred during this bootstrap.
+
+| Existing target | Previous SHA256 | Installed SHA256 |
+| --- | --- | --- |
+| `/usr/local/bin/dunerealms-ci-trigger` | `8a080ea8878d30a94edc1a14d4de0ad660a4da82a19a5c8fefe2c8fd2c5dccb7` | `08f15b7df22eecdd89530a8a6e650ef6b5de8bb8258171893c804ac646d04ef9` |
+| `/usr/local/bin/dunerealms-build-release` | `4acf4ce5851b2612dc34525c87a0b099b758b7844514708adafb9f700e7f737e` | `7a9772abdc0638c87afd6e710971ce7266f6e0ef76366ebb4df8fa5939c469e1` |
+
+The first bootstrap verification stopped before mutation because its assumed
+shebang differed from the trigger's actual committed `#!/bin/bash`. Verification
+was corrected to accept the two real committed Bash shebangs; hashes and all
+other checks stayed unchanged. The subsequent bounded installation succeeded.
+Main-only commit verification remains enabled. Live website publication and
+post-deployment item/header checks remain separate steps.
