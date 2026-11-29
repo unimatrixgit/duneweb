@@ -38,7 +38,8 @@ export function createAuth(db,origin,{trackFirstLogin=false,onAccountReady=async
     let data;try{data=await request.json();}catch{return json({message:'Send valid JSON.'},400);}
     const username=typeof data?.username==='string'?data.username.trim().toLowerCase():'';
     const password=data?.password;
-    if(!/^[a-z0-9_]{3,32}$/.test(username)||typeof password!=='string'||password.length<12||password.length>256)return json({message:'Use a username of 3–32 letters, numbers or underscores and a password of 12–256 characters.'},400);
+    const minimumPasswordLength=path==='/api/auth/register'?12:1;
+    if(!/^[a-z0-9_]{3,32}$/.test(username)||typeof password!=='string'||password.length<minimumPasswordLength||password.length>256)return json({message:path==='/api/auth/register'?'Use a username of 3–32 letters, numbers or underscores and a password of 12–256 characters.':'Enter your existing password and a username of 3–32 letters, numbers or underscores.'},400);
     if(!allowed(username)||!allowed('global',120,60000))return json({message:'Too many attempts. Please try again later.'},429);
     if(path==='/api/auth/register'){
       if(!['under15','15to17','18plus'].includes(data?.ageBand))
