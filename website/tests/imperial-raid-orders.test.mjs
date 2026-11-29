@@ -77,3 +77,21 @@ test('a third retaliation that never starts cancels escalation before queuing it
 test('neutral interruption cannot refund an automatic war already committed for that order',async()=>{
  const f=await fixture();try{const {result}=await f.accept(f.intent()),p=result.order;await f.start(p);await f.db.query('UPDATE jarvis_imperial_raid_orders SET war_campaign_id=? WHERE id=?',[id(90),p.id]);f.setTime(f.clock()+1000);const r=await f.service.execute(f.terminal(p,'interrupted',1000));assert.equal(r.refundState,'not_due');assert.equal(r.refundReason,'war_started');assert.equal((await f.db.first('SELECT COUNT(*) n FROM jarvis_imperial_raid_jobs')).n,0);}finally{f.close();}
 });
+
+test('native delivery capacity is reserved before charging: all100 are returned, the101st is not charged or silently omitted',async()=>{
+ const f=await fixture();try{
+  const prepared=(await f.prepare(f.intent())).order,ids=[];
+  for(let n=0;n<100;n++){const clone={...prepared,id:randomUUID(),requestId:randomUUID(),receiptKeyId:randomUUID(),bankOrderId:randomUUID(),acceptedAt:f.clock()};ids.push(clone.id);await f.db.query("INSERT INTO jarvis_imperial_raid_orders(id,actor_id,minecraft_uuid,input_hash,intent_json,state,accepted_json,created_at,expires_at,updated_at) VALUES(?,?,?,?,?,'accepted',?,?,?,?)",[clone.id,id(10),id(1),prepared.inputHash,'{}',JSON.stringify(clone),f.clock(),f.clock()+120000,f.clock()]);}
+  const poll=()=>f.service.execute({action:'poll',server:'arrakis'});assert.equal((await poll()).orders.length,100);
+  await assert.rejects(f.service.execute(f.acceptInput(prepared)),/register is full/);assert.equal((await f.db.first('SELECT COUNT(*) n FROM pb_orders')).n,0);assert.equal((await f.db.first('SELECT COUNT(*) n FROM fixture_raid_keys')).n,0);
+  await f.db.query('DELETE FROM jarvis_imperial_raid_orders WHERE id=?',[ids[0]]);assert.equal((await f.service.execute(f.acceptInput(prepared))).charged,true);assert.equal((await poll()).orders.length,100);assert.equal((await f.db.first('SELECT COUNT(*) n FROM pb_orders')).n,1);
+ }finally{f.close();}
+});
+
+test('UTF8 poll-size overflow requires reconciliation and refuses another debit without dropping existing orders',async()=>{
+ const f=await fixture();try{
+  const prepared=(await f.prepare(f.intent())).order,clone={...prepared,id:randomUUID(),orderingClanName:'界'.repeat(90000),acceptedAt:f.clock(),receiptKeyId:randomUUID(),bankOrderId:randomUUID()};
+  await f.db.query("INSERT INTO jarvis_imperial_raid_orders(id,actor_id,minecraft_uuid,input_hash,intent_json,state,accepted_json,created_at,expires_at,updated_at) VALUES(?,?,?,?,?,'accepted',?,?,?,?)",[clone.id,id(10),id(1),prepared.inputHash,'{}',JSON.stringify(clone),f.clock(),f.clock()+120000,f.clock()]);
+  await assert.rejects(f.service.execute({action:'poll',server:'arrakis'}),/register is full/);await assert.rejects(f.service.execute(f.acceptInput(prepared)),/register is full/);assert.equal((await f.db.first('SELECT COUNT(*) n FROM pb_orders')).n,0);assert.equal((await f.db.first("SELECT COUNT(*) n FROM jarvis_imperial_raid_orders WHERE state='accepted'")).n,1);
+ }finally{f.close();}
+});
