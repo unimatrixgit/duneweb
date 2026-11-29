@@ -76,7 +76,7 @@ jobs:
           path: website/dist/
           if-no-files-found: error
           retention-days: 1
-          
+
       - name: Trigger deployment after successful CI
         if: github.repository == 'unimatrix/web' && github.ref == 'refs/heads/main'
         shell: bash
@@ -89,5 +89,5 @@ jobs:
           trap 'rm -f ~/.ssh/deploy_key' EXIT
           printf '%s\n' '91.107.196.242 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC8x/XocsIz41fWHGty0DbZhSvafSQFt9jaHHgzdr55W root@ubuntu-4gb-fsn1-1' >> ~/.ssh/known_hosts
           ssh -p 22 -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes dunedeploy@91.107.196.242 "$GITHUB_SHA"
-          rm -f ~/.ssh/deploy_key 
+          rm -f ~/.ssh/deploy_key
 
