@@ -62,6 +62,7 @@ test('uncapped POL levels preserve exact integer boundaries and never auto-compl
  await f.db.query('UPDATE jarvis_pol_progression_accounts SET total_xp=200000,effective_xp=200000,level_no=127 WHERE account_id=?',[f.people.Member.id]);
  await f.pol.claim(f.people.Member,{definitionId:f.d.id,revision:1,requestId:randomUUID()});
  const view=await f.pol.list(f.people.Member);assert.equal(view.season.levelCap,null);assert.ok(view.profile.level>70);assert.equal(view.profile.reserveXP,0);
- assert.equal((await f.db.query('SELECT * FROM jarvis_pol_progression_outbox')).length,0);
+ assert.equal((await f.db.query("SELECT * FROM jarvis_pol_progression_outbox WHERE purpose='mandatory-completion'")).length,0);
+ assert.equal((await f.db.query('SELECT * FROM jarvis_pol_quest_claims')).length,1);
  }finally{f.db.close();}
 });

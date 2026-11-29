@@ -62,7 +62,7 @@ export function createGameQuestsAPI(db,settings,{personal=null,pol=null,starter=
    if(questChannel(quest.executionRequirements)==='website')return json({message:'Complete this website quest in your online mission journal.'},409);
    const result=input.action==='start'?await runtime.quests.start(actor,{definitionId:quest.id}):await runtime.quests.claim(actor,{definitionId:quest.id,revision:input.revision,requestId:input.requestId});
    if(input.action==='claim')await runtime.quests.processCompletions?.({accountId:actor.id});
-   return json({ok:true,keyId:result.keyId||result.id,replayed:!!result.replayed,created:!!result.created});
+   return json({ok:true,keyId:result.keyId||result.id,replayed:!!result.replayed,created:!!result.created,...(result.autoNext?{autoNext:result.autoNext,nextQuestId:result.autoNext.nextQuestId}:{})});
   }catch(error){const safe=/^(Quest |Repeatable quest cooldown|Current player identity|Current POL season|Current Personal season|Verified|A matching)/.test(error.message||'');return json({message:safe?error.message:'The quest action was not confirmed. Refresh the journal before retrying.'},409);}
  };
 }

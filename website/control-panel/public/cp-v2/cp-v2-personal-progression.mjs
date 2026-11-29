@@ -39,7 +39,7 @@ export function mountPersonalProgression(host,{view='missions',fetcher=fetch,api
   const claim=row.canClaim,path=claim?'/claim':'/start';
   const id=requestIds.get(row.id)||crypto.randomUUID();requestIds.set(row.id,id);
   const payload=claim?{definitionId:row.id,revision:row.revision,requestId:id,confirmed:true}:{definitionId:row.id,confirmed:true};
-  try{await api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});await load();}
+  try{const result=await api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(claim&&typeof result.nextQuestId==='string')selected=result.nextQuestId;await load();}
   catch(error){if(active){uncertain=true;message(error.message+' Reload the journal to confirm the recorded result.');}}
   finally{busy=false;if(active)render();}
  }
