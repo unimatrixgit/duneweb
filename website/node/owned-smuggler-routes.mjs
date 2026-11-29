@@ -40,7 +40,10 @@ export function createOwnedSmugglerRoutes(db,{resolve,clock=Date.now}){
   // Central changes nothing. Its deed/read locks remain held through the one
   // atomic bank reservation/posting transaction, avoiding distributed writes.
   return db.transaction(async tx=>{
-   const reader=boardReadStore(tx,db);reader.readSnapshot=undefined;
+   const reader=boardReadStore(tx,db);
+   // Permission resolvers use readSnapshot; stay on this already held reader
+   // instead of inheriting the pool method and opening another connection.
+   reader.readSnapshot=async read=>read(reader);
    await tx.query('SELECT id FROM site_accounts WHERE id=? FOR SHARE',[user.id]);await tx.query('SELECT minecraft_uuid FROM site_game_links WHERE user_id=? FOR SHARE',[user.id]);
    await tx.query('SELECT version FROM site_character_choices WHERE user_id=? FOR SHARE',[user.id]);
    const selections=await tx.query('SELECT key_id FROM jarvis_house_selections WHERE account_id=? FOR SHARE',[user.id]);
