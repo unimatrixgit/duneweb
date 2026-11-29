@@ -1,8 +1,0 @@
-# Shared and per-world packs have different UUIDs. Publish all pinned archives before deploying this plugin.
-id: a7b5ab7d-d8d8-5b51-b016-71a5f4c00008
-world:
-  url: https://www.dunerealms.com/downloads/DuneRealms-Network-Artwork-v7.zip
-  sha1: 0fa04f02f8c3e7a462f34c760233bec9b28b71c4
-lobby:
-  url: https://www.dunerealms.com/downloads/DuneRealms-Network-Artwork-v7.zip
-  sha1: 0fa04f02f8c3e7a462f34c760233bec9b28b71c4

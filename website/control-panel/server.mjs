@@ -349,7 +349,7 @@ export function createPanel(db,settings={},dependencies={}){
  const servers=createServerControl(db,settings,dependencies.serverControl);
  const pool=dependencies.inventoryPool||{async query(){throw Error('Inventory database is not configured');}};
  const community=createCommunityAdmin(db,settings,{pool});
- const exchange=createExchange(db,pool);
+ const exchange=createExchange(db,pool,settings);
  const kitsetCommerce=dependencies.kitsetCommerce||(dependencies.bankDatabase&&settings.DB_NAME&&settings.DUNE_INVENTORY_DATABASE_URL?createKitsetCommerce(db,dependencies.bankDatabase,settings,{gamePool:pool}):null);
  const kitsetPurchase=createKitsetPurchaseAPI(db,kitsetCommerce,settings);
  const gameSpice=createGameSpiceAPI(db,dependencies.bankDatabase||null,pool,settings,{pol:polRuntime,recordSale:createSpiceQuestReceipts(db,dependencies.bankDatabase||null,dependencies.organisationKeys)});
@@ -389,7 +389,7 @@ export function createPanel(db,settings={},dependencies={}){
  const banEvidence=createBanEvidence(db,settings,dependencies.banEvidence);
  const inventoryOptions={authenticate:request=>identity(request,db),verifiedMinecraftUuid:async accountId=>(await db.prepare('SELECT minecraft_uuid FROM site_game_links WHERE user_id=?').bind(accountId).first())?.minecraft_uuid||null,pool,logger:dependencies.logger||console};
  const inventory=createInventoryHandler(inventoryOptions),sales=createSalesHistoryHandler(inventoryOptions);
- const market=(settings.EXCHANGE_READ_TOKEN||'').length>=32?createMarketBridge({pool,db,readToken:settings.EXCHANGE_READ_TOKEN}):null;
+ const market=(settings.EXCHANGE_READ_TOKEN||'').length>=32?createMarketBridge({pool,db,readToken:settings.EXCHANGE_READ_TOKEN,hqSecret:settings.GAME_LINK_SECRET}):null;
  return async request=>{const retiredTickets=retiredTicketResponse(request);if(retiredTickets)return retiredTickets;
   const path=new URL(request.url).pathname;
   if(path==='/news-format.mjs'&&['GET','HEAD'].includes(request.method))return new Response(request.method==='HEAD'?null:await readFile(new URL('../web/news-format.mjs',import.meta.url)),{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});

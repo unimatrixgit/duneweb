@@ -58,7 +58,6 @@ jobs:
           corepack pnpm install --frozen-lockfile
           corepack pnpm build
           corepack pnpm test
-          node --test --test-concurrency=1 ../tools/tests/*.test.mjs
 
       - name: Upload website build
         if: github.repository == 'unimatrix/web' && github.ref == 'refs/heads/main'

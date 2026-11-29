@@ -15,7 +15,7 @@ DEST="$BASE/artifacts/$SHA"
 TMP="$BASE/artifacts/.${SHA}.tmp.$$"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP"
-git archive "$SHA" website tools | tar -x -C "$TMP"
+git archive "$SHA" website | tar -x -C "$TMP"
 cd "$TMP/website"
 corepack pnpm install --frozen-lockfile
 corepack pnpm build

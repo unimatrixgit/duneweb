@@ -1,6 +1,0 @@
-# Set both fields from the central pack release manifest after publishing the ZIP.
-# Pair with development.proxy-owns-common-pack on the backend.
-# The optional overlay mode also requires development.proxy-deduplicates-material-packs.
-url=
-sha1=
-deduplicate-material-packs=false

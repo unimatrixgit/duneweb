@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
-const source = new URL('../../network/content-assets/executablecrafting/recipes/', import.meta.url);
-const smoker = new URL('../../JarvisConnector/src/main/resources/survival-food-recipes.json', import.meta.url);
+const source = new URL('../data/cookbook/crafting/', import.meta.url);
+const smoker = new URL('../data/cookbook/survival-food-recipes.json', import.meta.url);
 
-const repairParts = new URL('../../DuneTerrain/src/main/resources/starter-repair-parts.json', import.meta.url);
-const arrakisItems = new URL('../../network/content-assets/executableitems/arrakis/', import.meta.url);
+const repairParts = new URL('../data/cookbook/starter-repair-parts.json', import.meta.url);
+const arrakisItems = new URL('../data/cookbook/items/', import.meta.url);
 const vanillaFoodSaturation = { beef: 1.8, enchanted_golden_apple: 9.6 };
 const itemSummaries = {
   bio_paste: 'A concentrated blend of Spice Paste and Rehydrated Steak. Process it in a smoker to make Spice Bread.',
@@ -34,7 +34,7 @@ const itemSummaries = {
   spice_boosted_potion: 'An imported potion enhanced with spice on Arrakis. Drink it for stronger effects where the rounded effect level increases.',
 };
 const foodIds = new Set(['chukka_cooked_meat', 'jerboa_cooked_meat', 'jerboa_stew', 'rehydrated_steak', 'spice_bread', 'spice_cake']);
-const ecologyIcons = new URL('../../network/content-assets/ecology/food-icons/', import.meta.url);
+const ecologyIcons = new URL('../data/cookbook/icons/', import.meta.url);
 
 function entry(id, name, material = id, custom = false) {
   return { id, name, material, custom };
