@@ -17,6 +17,7 @@ import {boardingOpen,gameHomeLocation,transportDestination,gameOrganisationError
 import {expandRegisteredClaim,registeredClaimChunks,CLAIM_DIRECTIONS} from './game-claim-expansion.mjs';
 import {claimTariffs} from '../control-panel/public/cp-v2/cp-v2-claim-tariffs.mjs';
 import {entityId} from './postbank-authority.mjs';
+import {releasedHomeBlockInstruction} from './homeblock-release-proof.mjs';
 
 export const GAME_ORGANISATION_SCHEMA=`CREATE TABLE IF NOT EXISTS jarvis_game_organisation_actions(request_id CHAR(36) PRIMARY KEY,key_id CHAR(36) NOT NULL,account_id CHAR(36) NOT NULL,minecraft_uuid CHAR(36) NOT NULL,action_id VARCHAR(32) NOT NULL,input_hash CHAR(64) NOT NULL,result_json TEXT NOT NULL,state VARCHAR(16) NOT NULL,expires_at BIGINT NOT NULL,created_at BIGINT NOT NULL,INDEX game_arrival(minecraft_uuid,state,expires_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
 const arrays={clan:'clans',company:'companies',protected:'offices'};
@@ -80,7 +81,8 @@ export function createGameOrganisations(db,keys,{clock=Date.now,readState=()=>re
     if(existing?.source==='minecraft'&&existing.homeBlock&&['x','y','z'].some(k=>existing.homeBlock.position[k]!==location.position[k])&&!move)throw fail('Confirm a paid Home Block relocation on the website first.');
     if(existing?.homeBlock&&nativeServer(existing.homeBlock.worldName)!==location.server)throw fail('The registered Home Block belongs to another world.');
     // Never silently rewrite upgraded estates or their WorldEdit geometry.
-    if(existing&&!move&&(existing.usedChunks!==1||existing.estates?.length!==1))throw fail('This estate needs a scoped relocation; its existing claims were preserved.');
+    const staffRelease=existing&&!existing.homeBlock&&!move?await releasedHomeBlockInstruction(tx,input.kind,input.id,old):null;
+    if(existing&&!move&&!staffRelease&&(existing.usedChunks!==1||existing.estates?.length!==1))throw fail('This estate needs a scoped relocation; its existing claims were preserved.');
     const active=await currentWars(tx);if(active.some(w=>(w.active||w.reserved)&&(w.attackerId===input.id||w.defenderId===input.id)))throw fail('A Home Block cannot be moved while a war is scheduled or active.');
     if((await extraHomeReservations(tx)).some(w=>w.attackerId===input.id||w.defenderId===input.id))throw fail('A Home Block cannot be moved while a paid Imperial raid is pending or active.');
     const homes=await tx.query('SELECT organisation_kind,organisation_id,snapshot_json FROM site_claim_registry ORDER BY organisation_kind,organisation_id FOR UPDATE');
