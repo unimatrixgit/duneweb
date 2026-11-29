@@ -86,3 +86,27 @@ test('next-key issuance failure preserves a successful reward and retries from d
   assert.equal((await f.db.query('SELECT * FROM jarvis_quest_states')).length,2);assert.equal((await f.db.query('SELECT * FROM jarvis_quest_claims')).length,1);
  }finally{f.db.close();}
 });
+
+test('twenty blocked predecessor jobs cannot starve a later eligible retry',async()=>{
+ const blocked=Array.from({length:20},(_,i)=>[
+  {...definitions[0],id:`S1-BLOCK-${i}`,branch:`blocked-${i}`,metric:`blocked-${i}`,optional:true},
+  {...definitions[1],id:`S1-CHILD-${i}`,branch:`blocked-${i}`,metric:`child-${i}`,requires:[`S1-BLOCK-${i}`,'S1-TEST-03'],optional:true}
+ ]).flat();
+ const f=await fixture({questDefinitions:[...definitions,...blocked]});try{
+  await f.db.query('UPDATE jarvis_progression_seasons SET level_cap=0');
+  for(let i=0;i<20;i++){
+   await f.observe(`blocked-${i}`,1);
+   await f.service.claim(f.people.Member,{definitionId:`S1-BLOCK-${i}`,revision:1,requestId:randomUUID()});
+  }
+  f.failNextStarts(true);await f.observe('first',1);
+  await f.service.claim(f.people.Member,{definitionId:'S1-TEST-01',revision:1,requestId:randomUUID()});f.failNextStarts(false);
+  const jobs=await f.db.query("SELECT * FROM jarvis_progression_outbox WHERE purpose LIKE 'quest-next:%'");assert.equal(jobs.length,21);
+  for(const job of jobs)await f.db.query("UPDATE jarvis_progression_outbox SET state='queued',created_at=? WHERE id=?",[JSON.parse(job.payload_json).definitionId==='S1-TEST-01'?2:1,job.id]);
+  await f.service.processCompletions();
+  assert.equal((await f.service.list(f.people.Member)).quests.find(q=>q.id==='S1-TEST-02').keyId,null);
+  assert.equal((await f.db.query("SELECT * FROM jarvis_progression_outbox WHERE state='deferred'")).length,20);
+  await f.service.processCompletions();
+  assert.equal((await f.service.list(f.people.Member)).quests.find(q=>q.id==='S1-TEST-02').state,'active');
+  assert.equal((await f.db.query('SELECT * FROM jarvis_quest_claims')).length,21);
+ }finally{f.db.close();}
+});
