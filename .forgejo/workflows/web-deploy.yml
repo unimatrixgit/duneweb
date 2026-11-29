@@ -50,6 +50,7 @@ jobs:
         run: |
           node --test .forgejo/tests/web-deploy.test.mjs
           python3 -m unittest discover -s website/ops -p 'test_*.py'
+          bash -n website/ops/dunerealms-ci-trigger website/ops/dunerealms-build-release
 
       - name: Build and test website
         working-directory: website
@@ -58,6 +59,14 @@ jobs:
           corepack pnpm install --frozen-lockfile
           corepack pnpm build
           corepack pnpm test
+
+      - name: Upload tested deployment scripts
+        uses: actions/upload-artifact@v3
+        with:
+          name: DuneRealms-Website-Operations
+          path: website/dist/deployment/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload website build
         if: github.repository == 'unimatrix/web' && github.ref == 'refs/heads/main'

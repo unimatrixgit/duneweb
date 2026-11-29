@@ -1,4 +1,5 @@
 import {recipeCatalogue,recipeIcons} from './recipe-catalogue.mjs';
+import {packageDeploymentScripts} from './deployment-package.mjs';
 import {applySharedHeader,applySharedFooter,SHARED_FOOTER_SCRIPT,cleanLegacyChromeScript,assertSharedChrome,sharedFooterBrandScript} from './site-chrome.mjs';
 import {SHARED_HEADER} from './portal-navigation.mjs';
 import {sharedHomepageHeaderScript} from './homepage-header.mjs';
@@ -61,6 +62,10 @@ mkdirSync(path.join(dist,'server'),{recursive:true});mkdirSync(path.join(dist,'.
 let api=['public-item-metadata.mjs','feed-api.mjs','exchange-api.mjs','forum-api.mjs','community-api.mjs','portal-api.mjs'].map(file=>readFileSync(path.join(root,'worker',file),'utf8').replace(/^import .*;$/gm,'').replace(/export /g,'')).join('\n');let runtime=readFileSync(path.join(root,'worker/runtime.mjs'),'utf8').replace(/^import .*;$/gm,'');
 writeFileSync(path.join(dist,'server/index.js'),shardNames.map((name,i)=>'import DATA'+i+' from '+JSON.stringify('./'+name)+';').join('\n')+'\nconst ASSET_DATA=Object.assign({},'+shardNames.map((_,i)=>'DATA'+i).join(',')+');\n'+api+'\n'+runtime);cpSync(path.join(root,'.openai/hosting.json'),path.join(dist,'.openai/hosting.json'));console.log('Built Worker with',assetCount,'embedded website assets');
 if(existsSync(path.join(root,'drizzle')))cpSync(path.join(root,'drizzle'),path.join(dist,'.openai/drizzle'),{recursive:true});
+// Native applications consume the same compiled chrome as the public Worker.
+// Operational fixes travel in the tested artifact rather than as live-only edits.
+packageDeploymentScripts(path.join(dist,'deployment'),buildCommit||null);
+
 // Native applications consume the same compiled chrome as the public Worker.
 // nginx follows the atomically promoted current release, so no stale host copy
 // can retain an old Alpha version, navigation badge or rates page.

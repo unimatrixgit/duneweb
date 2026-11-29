@@ -161,6 +161,14 @@ that restyle as fulfilment of the replacement requirement.
   server failed before returning remote output. No server change occurred;
   this is not proof that the game servers are down. Any access/rollout fix
   remains coordinator-only and must be codified in the build configuration.
+- Follow-up: direct SSH using the existing local private-key store succeeded
+  for the already registered `dev` account. No key was disclosed or created.
+  Read-only inspection found the installed staging checkout still fetches
+  the old combined MC remote and has a divergent worktree HEAD. Do not reset
+  that worktree. The trigger and builder now pin the canonical web main fetch
+  in committed source, and the build emits a hashed operational-script package.
+  Bootstrap installation remains pending until the exact package passes CI;
+  record its installed hashes when performed. No SSH mutation is claimed yet.
 - Existing actual functions, NPC callbacks, JARVIS integration and earned
   player progress must survive the interface replacement. Validate mappings,
   artifact hashes, installed versions and in-game operation before claiming
