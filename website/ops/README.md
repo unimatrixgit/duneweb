@@ -9,6 +9,10 @@ the approved commit: a divergent worktree HEAD must not be reset or copied live.
 Both scripts compare the requested commit with the freshly fetched canonical
 main before queueing or building it.
 
+The staging archive includes `website`, the documentation-only `tools` directory
+and the web-only `.forgejo` checks/workflows, so the same repository-policy tests
+run in CI and staging. No plugin source is included.
+
 The website build packages these two scripts in `dist/deployment`, with a
 manifest recording repository, source commit, byte sizes and SHA256 hashes.
 CI uploads the tested package as `DuneRealms-Website-Operations`. Any necessary

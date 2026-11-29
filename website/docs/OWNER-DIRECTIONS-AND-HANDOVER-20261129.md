@@ -213,3 +213,12 @@ was corrected to accept the two real committed Bash shebangs; hashes and all
 other checks stayed unchanged. The subsequent bounded installation succeeded.
 Main-only commit verification remains enabled. Live website publication and
 post-deployment item/header checks remain separate steps.
+
+A subsequent staging-input audit found that the full website suite checks
+`tools/README.md` and `.forgejo/workflows` as repository boundaries. The builder
+archive must retain these web-owned policy inputs as well as `website`; otherwise
+the same passing CI suite would fail in staging. This correction and its
+regression check are committed for the next CI-built operations package.
+The first installed builder hash above is superseded only after that package
+passes and its new installed hash is recorded. No website release was attempted
+through the incomplete staging archive.

@@ -28,3 +28,11 @@ test('website trigger and builder fetch only canonical web main even when checko
   assert.match(source,/rev-parse FETCH_HEAD/);
  }
 });
+
+test('staging archive retains the repository-policy inputs used by the full website suite',()=>{
+ const source=readFileSync(new URL('../ops/dunerealms-build-release',import.meta.url),'utf8');
+ const archived=source.match(/^git archive "\$SHA" (.+) \| tar -x -C "\$TMP"\r?$/m)?.[1].trim().split(/\s+/);
+ assert.deepEqual(archived,['website','tools','.forgejo']);
+ // web-repository-scope.test.mjs checks tools/README.md and the two web workflows.
+ assert.deepEqual(readFileSync(new URL('../../tools/README.md',import.meta.url),'utf8').length>0,true);
+});
