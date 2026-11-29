@@ -22,7 +22,7 @@ export const GAME_ORGANISATION_SCHEMA=`CREATE TABLE IF NOT EXISTS jarvis_game_or
 const arrays={clan:'clans',company:'companies',protected:'offices'};
 const hash=input=>createHash('sha256').update(JSON.stringify(input)).digest('hex');
 const first=(store,sql,args=[])=>store.first?store.first(sql,args):store.query(sql,args).then(rows=>rows[0]||null);
-export function createGameOrganisations(db,keys,{clock=Date.now,readState=()=>readGameNativeState(db),bank=null,extraWars=async()=>[],normalizeLogo=normalizeClanImage}={}){
+export function createGameOrganisations(db,keys,{clock=Date.now,readState=()=>readGameNativeState(db),bank=null,extraWars=async()=>[],extraHomeReservations=async()=>[],normalizeLogo=normalizeClanImage}={}){
  const reader=tx=>{const r=boardReadStore(tx,db);r.readSnapshot=undefined;return r;};
  const currentWars=async tx=>[...await createRebellionQuests(reader(tx),null,{clock}).nativeWars(),...await extraWars()];
  async function claimPlan(kind,id,tier){if(!bank)throw fail('The claim entitlement bank is unavailable.',503);const paid=await bank.first('SELECT tier FROM pb_claim_entitlements WHERE entity_id=?',[entityId(kind,id)]);const plan=claimTariffs(kind).find(p=>p.code===(paid?.tier||tier));if(!plan)throw fail('The registered claim entitlement requires review.');return plan;}
@@ -82,6 +82,7 @@ export function createGameOrganisations(db,keys,{clock=Date.now,readState=()=>re
     // Never silently rewrite upgraded estates or their WorldEdit geometry.
     if(existing&&!move&&(existing.usedChunks!==1||existing.estates?.length!==1))throw fail('This estate needs a scoped relocation; its existing claims were preserved.');
     const active=await currentWars(tx);if(active.some(w=>(w.active||w.reserved)&&(w.attackerId===input.id||w.defenderId===input.id)))throw fail('A Home Block cannot be moved while a war is scheduled or active.');
+    if((await extraHomeReservations(tx)).some(w=>w.attackerId===input.id||w.defenderId===input.id))throw fail('A Home Block cannot be moved while a paid Imperial raid is pending or active.');
     const homes=await tx.query('SELECT organisation_kind,organisation_id,snapshot_json FROM site_claim_registry ORDER BY organisation_kind,organisation_id FOR UPDATE');
     if(homes.length>1500)throw fail('The claim registry requires review.');
     for(const other of homes){if(other.organisation_kind===input.kind&&other.organisation_id===input.id)continue;const s=JSON.parse(other.snapshot_json),h=s.source==='minecraft'?s.homeBlock:null;if(h&&h.worldUuid===location.worldUuid&&registeredClaimChunks(s).some(c=>c.x===Math.floor(location.position.x/16)&&c.z===Math.floor(location.position.z/16)))throw fail('Another organisation already owns this estate chunk.');}
@@ -99,6 +100,7 @@ export function createGameOrganisations(db,keys,{clock=Date.now,readState=()=>re
     if(!existing?.homeBlock||existing.source!=='minecraft'||existing.homeBlock.worldUuid!==location.worldUuid||nativeServer(existing.homeBlock.worldName)!==location.server)throw fail('Stand on this organisation’s registered home planet to expand its estate.');
     if(Number(old.revision)!==input.expectedRevision)throw fail('Your estate changed. Refresh before expanding.');
     const active=await currentWars(tx);if(active.some(w=>(w.active||w.reserved)&&(w.attackerId===input.id||w.defenderId===input.id)))throw fail('The estate cannot be expanded while a war is scheduled or active.');
+    if((await extraHomeReservations(tx)).some(w=>w.attackerId===input.id||w.defenderId===input.id))throw fail('The estate cannot be expanded while a paid Imperial raid is pending or active.');
     const plan=await claimPlan(input.kind,input.id,existing.tier);
     const rows=await tx.query('SELECT organisation_kind,organisation_id,snapshot_json FROM site_claim_registry ORDER BY organisation_kind,organisation_id FOR UPDATE');if(rows.length>1500)throw fail('The claim registry requires review.');
     const others=rows.filter(r=>r.organisation_kind!==input.kind||r.organisation_id!==input.id).map(r=>JSON.parse(r.snapshot_json));

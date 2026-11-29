@@ -3,18 +3,20 @@ import {atomicBankAccess} from './atomic-bank-access.mjs';
 import {boardReadStore} from './board-deed-source.mjs';
 import {clanWarAuthority} from './clan-deeds.mjs';
 import {readGameNativeState} from './game-native-state.mjs';
-import {clanWarBranch} from './war-rosters.mjs';
+import {clanWarBranch,buildClanCampaignSnapshot} from './war-rosters.mjs';
 import {createPostbankAuthority,entityId} from './postbank-authority.mjs';
 import {ordinaryPaymentAccount} from './postbank-recipient-policy.mjs';
 import {canDebitAccount} from './postbank-authorisations.mjs';
 import {PostbankPayments} from './postbank-payments.mjs';
 import {STAFF_OFFICE_ACCOUNT_ID} from './organisation-keys.mjs';
+import {lockWarCalendar} from './war-muster.mjs';
+import {paxBlocksWar} from './imperial-pax.mjs';
 const fail=(message,status=409)=>{throw Object.assign(Error(message),{status});};
 const accountsSQL='SELECT a.*,c.entity_id,e.active entity_active,p.state package_state FROM pb_accounts a LEFT JOIN pb_clients c ON c.client_number=a.client_number LEFT JOIN pb_entities e ON e.id=c.entity_id LEFT JOIN pb_packages p ON p.id=a.package_id';
-const tables=['jarvis_imperial_raid_guard','jarvis_imperial_raid_orders','jarvis_imperial_raid_clans','jarvis_imperial_raid_events','jarvis_imperial_raid_jobs','organisation_keys','organisation_key_events','codex_instance_editions','site_accounts','site_game_links','site_clans','site_clan_deeds','site_clan_charters','site_clan_members','site_claim_registry'];
+const tables=['jarvis_imperial_raid_guard','jarvis_imperial_raid_orders','jarvis_imperial_raid_clans','jarvis_imperial_raid_events','jarvis_imperial_raid_jobs','organisation_keys','organisation_key_events','codex_instance_editions','site_accounts','site_game_links','site_clans','site_clan_deeds','site_clan_charters','site_clan_members','site_claim_registry','jarvis_pol_progression_seasons'];
 export function raidRecoveryId(orderId){const h=createHash('sha256').update('imperial-raid-refund:'+orderId).digest('hex');return h.slice(0,8)+'-'+h.slice(8,12)+'-5'+h.slice(13,16)+'-8'+h.slice(17,20)+'-'+h.slice(20,32);}
 export function createImperialRaidCommerce(raw,bank,keys,{clock=Date.now,verifyStorage,readState=readGameNativeState,warAuthority=clanWarAuthority,bankAuthority=createPostbankAuthority,verifyCampaigns=true}={}){
- const db=boardReadStore(raw,raw),banking=atomicBankAccess(db,bank,{verifyStorage,centralTables:tables,bankTables:verifyCampaigns?['jarvis_war_campaigns']:[]});
+ const db=boardReadStore(raw,raw),banking=atomicBankAccess(db,bank,{verifyStorage,centralTables:tables,bankTables:verifyCampaigns?['jarvis_war_campaigns','jarvis_war_calendar_guard','jarvis_war_proposals','jarvis_war_slots']:[]});
  const reader=tx=>{const r=boardReadStore(tx,raw);r.readSnapshot=undefined;return r;};
  async function resolveActor(tx,uuid,{lock=false}={}){
   const rows=await tx.query('SELECT a.id,a.username,a.role,a.password_hash FROM site_accounts a JOIN site_game_links l ON l.user_id=a.id WHERE l.minecraft_uuid=?'+(lock?' FOR UPDATE':''),[uuid]);
@@ -52,7 +54,10 @@ export function createImperialRaidCommerce(raw,bank,keys,{clock=Date.now,verifyS
   if(!accounts.length)fail('This clan needs a current authorised clan bank account. Personal accounts cannot fund Imperial raids.',403);
   const charters=await r.query('SELECT clan_id,key_id FROM site_clan_charters WHERE clan_id IN (?,?) ORDER BY clan_id',[a.id,b.id]);
   if(charters.length!==2)fail('Both current clan charters are required.');
-  return {orderingClanName:a.name,targetClanName:b.name,home:{worldUuid:b.homeBlock.worldUuid.toLowerCase(),position:structuredClone(b.homeBlock.position),claimRevision:b.claimRevision},authority:{actorId:actor.id,orderingVersion:a.version,targetVersion:b.version,orderingOwnerUuid:a.ownerUuid,targetOwnerUuid:b.ownerUuid,charters},accounts:accounts.map(a=>({id:String(a.id),name:a.display_name,availableMinor:String(BigInt(a.balance_minor)-BigInt(a.reserved_minor))}))};
+  const seasons=await r.query("SELECT season_id FROM jarvis_pol_progression_seasons WHERE state='active' AND starts_at<=? AND ends_at>?",[clock(),clock()]);
+  if(seasons.length!==1)fail('A single active Reputation season is required before accepting a raid.');
+  const seasonId=seasons[0].season_id;
+  return {seasonId,orderingClanName:a.name,targetClanName:b.name,home:{worldUuid:b.homeBlock.worldUuid.toLowerCase(),position:structuredClone(b.homeBlock.position),claimRevision:b.claimRevision},authority:{actorId:actor.id,orderingVersion:a.version,targetVersion:b.version,orderingOwnerUuid:a.ownerUuid,targetOwnerUuid:b.ownerUuid,charters,seasonId},accounts:accounts.map(a=>({id:String(a.id),name:a.display_name,availableMinor:String(BigInt(a.balance_minor)-BigInt(a.reserved_minor))}))};
  }
  async function issue(tx,scopeId,authorize){
   if(!keys)fail('JARVIS raid receipts are unavailable.',503);
@@ -63,6 +68,24 @@ export function createImperialRaidCommerce(raw,bank,keys,{clock=Date.now,verifyS
  async function charge(tx,p){
   const r=reader(tx),b=banking.view(r),actor=await resolveActor(r,p.actorUuid,{lock:true});
   if(actor.id!==p.actorId)fail('The original raid actor changed.',403);
+  if(verifyCampaigns){
+   // The ORIGINAL war booking lock also serializes this paid acceptance. Repeat
+   // the campaign/slot check with current locking reads after obtaining it.
+   await lockWarCalendar(b);
+   const state=await readState(r,{clock}),clans=new Set([p.orderingClanId,p.targetClanId].flatMap(id=>clanWarBranch(state.clans,id).map(c=>c.id)));
+   const campaigns=await b.query('SELECT snapshot_json FROM jarvis_war_campaigns WHERE ends_at>? ORDER BY starts_at,id LIMIT 501 FOR UPDATE',[clock()]);if(campaigns.length>500)fail('The war register requires reconciliation.');
+   for(const row of campaigns){const c=JSON.parse(row.snapshot_json);if(c.cancelledAt==null&&!c.winnerSideId&&c.teams.some(t=>(t.clanIds||[t.id]).some(id=>clans.has(id))))fail('A participating clan already has a scheduled or active campaign.');}
+   const slots=await b.query("SELECT p.parties_json FROM jarvis_war_proposals p JOIN jarvis_war_slots s ON s.proposal_id=p.id WHERE p.state='scheduled' AND s.ends_at>? ORDER BY p.id,s.party_key LIMIT 501 FOR UPDATE",[clock()]);if(slots.length>500)fail('The war calendar requires reconciliation.');
+   if(slots.some(row=>JSON.parse(row.parties_json).some(party=>party.kind==='clan'&&clanWarBranch(state.clans,party.id).some(c=>clans.has(c.id)))))fail('A participating clan already has a scheduled war.');
+   if(p.retaliationLevel===3){
+    const parties=[p.orderingClanId,p.targetClanId].map(id=>({kind:'clan',id})),earliest=clock()+600000;
+    if(await paxBlocksWar(r,parties,{startsAt:earliest,endsAt:earliest+3600000},clock()))fail('The original war peace rules currently protect this escalation.');
+    const charters=await r.query('SELECT clan_id,key_id FROM site_clan_charters ORDER BY clan_id LIMIT 501');if(charters.length>500)fail('The charter register requires reconciliation.');
+    // Verify both COMPLETE rosters and registered provinces before accepting the
+    // escalation fee. The real paid marker is issued only by the commit below.
+    buildClanCampaignSnapshot(state,parties,charters,{}, {},[],{raidEscalation:{orderId:p.id,chainId:p.chainId,receiptKeyId:p.preflightNonce}});
+   }
+  }
   const tax=await b.first("SELECT id FROM pb_accounts WHERE system_key='sys_tax_treasury'");if(!tax)fail('The existing Tax treasury is unavailable.',503);
   const meta=await b.first(accountsSQL+' WHERE a.id=?',[p.sourceAccountId]);if(meta?.entity_id!==entityId('clan',p.orderingClanId))fail('The original clan bank account is required.',403);
   await b.first('SELECT id FROM pb_entities WHERE id=? FOR UPDATE',[meta.entity_id]);
