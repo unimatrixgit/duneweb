@@ -37,6 +37,7 @@
 - Preserve the accepted DuneRealms design and reuse existing navigation, services and domain permissions.
 - DuneForge is the existing `#forge/git-workspace` workspace; the root DuneGit register is `/git/`.
 - Item cards display authoritative metadata from native Bukkit items or a verified signed HQ design. Do not invent quality, marks, lore, enchantments or stats from material names.
+- Official CMS Exchange publications use the existing item-definition key and an immutable `cms.item` binding to the exact In-game Bank Treasury account. Player resales of custom items pay the player. Preserve the recovered HQ publisher, recipient-bound `/redeem` gift flow and atomic publication/payment/delivery receipts; do not replace them with placeholders or infer an official payee from an item's name or origin alone.
 - Preserve real voting, banking and item-issuance boundaries. Public presentation must not expose serialized items, signatures or service credentials.
 - Describe what is coded, tested, merged and deployed separately. Mark unavailable features honestly.
 - The owner requires one shared header and footer across portal, CP and other website surfaces. Use one canonical source and publication path; aligning labels on separate implementations is insufficient. Verify signed-in rendering as well as emitted HTML.
