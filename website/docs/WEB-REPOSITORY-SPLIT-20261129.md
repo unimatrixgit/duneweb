@@ -39,9 +39,13 @@ grades are preserved rather than inferred from material names.
   public/private boundaries, cookbook equality, navigation, exports and CI policy.
 - The first complete local suite encountered denied loopback connections;
   its failed publication/proxy checks passed when rerun with loopback access
-  (10 passed, 4 platform skips). A full unrestricted rerun is in progress.
+  (10 passed, 4 platform skips). The complete unrestricted rerun finished:
+  1,846 tests, 1,840 passed, 6 skipped, zero failures.
 - Linux deployment tests require `fcntl`; native Windows cannot run them.
-  They must pass in the existing Linux CI before publication.
+  Linux CI run 909 (API run970, job983) passed for code commit
+  `207002b48ae0820d0d20ed7ab4f6650054c00409`, including build, website tests
+  and deployment policy. Review-branch artifact upload/deployment were skipped
+  as required by the main-only publication guard.
 - This document records source/build work. It does not claim a live deployment.
 
 No SSH changes were made for this batch. The owner authorises SSH only for the
