@@ -9,7 +9,7 @@ const steps = new Map(
     return [chunk.slice(0, lineEnd).trim(), chunk.slice(lineEnd + 1)];
   })
 );
-const production = "github.repository == 'unimatrix/MC' && github.ref == 'refs/heads/main'";
+const production = "github.repository == 'unimatrix/web' && github.ref == 'refs/heads/main'";
 
 function step(name) {
   assert.ok(steps.has(name), 'Expected workflow step: ' + name);
@@ -20,7 +20,7 @@ test('development can dispatch a build and production still builds on main pushe
   assert.match(workflow, /^  workflow_dispatch:\s*$/m);
   assert.match(workflow, /^  push:\r?\n    branches:\r?\n      - main\r?$/m);
   assert.equal(workflow.match(/^    if: (.+)$/m)?.[1].trim(),
-    "github.repository == 'unimatrix/MC' || (github.repository == 'dev/MC' && github.event_name == 'workflow_dispatch')");
+    "github.repository == 'unimatrix/web' || (github.repository == 'dev/MC' && github.event_name == 'workflow_dispatch')");
   for (const name of ['Verify deployment policy', 'Build and test website']) {
     assert.doesNotMatch(step(name), /^        if:/m);
   }
@@ -30,7 +30,7 @@ test('checkout fetches the exact event commit from the repository running the wo
   const checkout = step('Check out exact revision');
   assert.match(checkout, /fetch --depth=1 "https:\/\/www\.dunerealms\.com\/git\/\$\{GITHUB_REPOSITORY\}\.git" "\$GITHUB_SHA"/);
   assert.match(checkout, /git checkout --detach FETCH_HEAD\r?\n\s+test "\$\(git rev-parse HEAD\)" = "\$GITHUB_SHA"/);
-  assert.doesNotMatch(checkout, /unimatrix\/MC/);
+  assert.doesNotMatch(checkout, /unimatrix\/web/);
 });
 
 test('publication comparison, artifact upload and deployment require canonical main', () => {

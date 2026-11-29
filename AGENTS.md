@@ -4,7 +4,7 @@ These are the user's default preferences for future DuneRealms work. Apply them 
 
 ## Production release rules
 
-- `unimatrix/MC:main` is the production source. Keep the website and the currently deployed Arrakis plugin source together. `dev/MC` is the development fork for edits, commits, builds and CI. Preserve uncommitted work when reconciling checkouts.
+- Owner direction, 29 November 2026: `unimatrix/web:main` is website-only production; `unimatrix/plugins:main` owns plugins, resource packs and game-server deployment. This supersedes the historical combined-repository instruction. `dev/MC` remains a development reference until separately migrated. Preserve uncommitted work when reconciling checkouts.
 - Keep at most one open pull request per repository. Reuse it for follow-up commits. Direct pushes to main are prohibited. Merge completed changes only after successful CI and explicit owner authorization.
 - Every plugin change goes through a build from a recorded Git commit. Record each JAR filename, plugin version and SHA-256 in the release manifest. Roll out the exact tested artifacts and verify their hashes against the installed JARs.
 - Treat any mismatch between the production source, the build manifest and the installed plugins as release drift. Reconcile the source and retest before a replacement rollout. Avoid manual edits or class overlays on live JARs.
