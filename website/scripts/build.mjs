@@ -70,8 +70,9 @@ packageDeploymentScripts(path.join(dist,'deployment'),buildCommit||null);
 // nginx follows the atomically promoted current release, so no stale host copy
 // can retain an old Alpha version, navigation badge or rates page.
 const shared=path.join(dist,'shared-chrome');mkdirSync(shared,{recursive:true});
-for(const name of ['portal-navigation.js','portal-navigation.css','release.json','menu-new-items.json','rates-and-charges.html','bank-rates.css']){
+for(const name of ['portal-navigation.js','portal-navigation.css','realm-design.css','release.json','menu-new-items.json','rates-and-charges.html','bank-rates.css']){
  let content=readFileSync(path.join(web,name));
+ if(name==='realm-design.css')content=sharedRealmCSS;
  if(name==='portal-navigation.js')content=Buffer.from(SHARED_FOOTER_SCRIPT+withRealmSwitch(withCanonicalMenu(withMenuBadges(cleanLegacyChromeScript(content.toString('utf8')))))+sharedRealmRuntime);
  if(name==='portal-navigation.css')content=Buffer.concat([content,Buffer.from(HOUSE_STYLE_CSS+REALM_SWITCH_CSS+readFileSync(path.join(web,"realm-comfort.css"),"utf8"))]);
  if(name.endsWith('.html'))content=Buffer.from(preparePublicHtml(content.toString('utf8'),name));
