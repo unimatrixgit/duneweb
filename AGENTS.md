@@ -40,3 +40,5 @@
 - Preserve real voting, banking and item-issuance boundaries. Public presentation must not expose serialized items, signatures or service credentials.
 - Describe what is coded, tested, merged and deployed separately. Mark unavailable features honestly.
 - The owner requires one shared header and footer across portal, CP and other website surfaces. Use one canonical source and publication path; aligning labels on separate implementations is insufficient. Verify signed-in rendering as well as emitted HTML.
+
+- Workspace left menus (Staff and User CP) must display every menu item in the normal page flow. Never add a viewport height cap, sticky scrolling container or independent scrollbar to `#sidebar`. Scroll the main page; do not hide overflow to conceal unreachable links. Verify this after shared stylesheet publication.
