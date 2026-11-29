@@ -28,3 +28,17 @@ test('NPC contact is world-, position- and time-bound, and linked character revo
 test('original clan deed ownership participates in the same catalog without adding a clan or changing membership',async()=>{
  const f=await fixture();try{f.db.sqlite.exec('DROP TABLE site_clan_members;DROP TABLE site_clans;');await initializeClans(f.db,{mysql:false});const id=randomUUID();await f.db.query("INSERT INTO site_clans(id,name,name_key,tag,description,owner_id,home_world,created_at,updated_at) VALUES(?,'Clan','clan','CLAN','',?,'arrakduin',1,1)",[id,f.owner.id]);await f.db.query("INSERT INTO site_clan_members(user_id,minecraft_uuid,clan_id,clan_role,joined_at) VALUES(?,?,?,'owner',1)",[f.owner.id,f.uuid,id]);await f.db.query('INSERT INTO site_clan_deeds(clan_id,updated_at) VALUES(?,1)',[id]);await f.claim('clan',id,'arrakis');const result=await f.routes.list(f.user,f.input);assert.equal(result.destinations.length,4);assert.equal(result.destinations.find(r=>r.kind==='clan'&&r.id===id).available,true);let entered=false;await f.routes.withLock(f.user,{...f.input,target:{kind:'clan',id},targetHomeBlockId:result.destinations.find(r=>r.id===id).homeBlockId},'board',async()=>{entered=true;});assert.equal(entered,true);assert.equal((await f.db.first('SELECT COUNT(*) n FROM site_clan_members')).n,1);}finally{f.db.close();}
 });
+
+test('all identity, key, deed and claim locking reads precede the first consistent read',async()=>{
+ const f=await fixture();try{
+  const reads=[],base=f.db,tracked={...base,transaction:work=>base.transaction(tx=>work({...tx,query:async(sql,args)=>{reads.push(sql);return tx.query(sql,args);},first:async(sql,args)=>{reads.push(sql);return tx.first(sql,args);}}))};
+  const routes=createOwnedSmugglerRoutes(tracked,{clock:()=>1200000,resolve:async()=>{
+   assert.ok(reads.some(s=>s.includes('FROM organisation_keys')&&s.endsWith('FOR SHARE')));
+   assert.equal(reads.filter(s=>s.includes('FROM site_claim_registry')&&s.endsWith('FOR SHARE')).length,2);
+   assert.equal(reads.filter(s=>s.includes('FROM site_company_deeds')&&s.endsWith('FOR SHARE')).length,2);
+   assert.ok(reads.every(s=>s.endsWith('FOR SHARE')),'No earlier consistent read may freeze a stale snapshot');
+   return f.user;
+  }});
+  let entered=false;await routes.withLock(f.user,f.input,'board',async()=>{entered=true;});assert.equal(entered,true);
+ }finally{f.db.close();}
+});

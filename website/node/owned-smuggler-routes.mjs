@@ -42,15 +42,17 @@ export function createOwnedSmugglerRoutes(db,{resolve,clock=Date.now}){
   return db.transaction(async tx=>{
    const reader=boardReadStore(tx,db);reader.readSnapshot=undefined;
    await tx.query('SELECT id FROM site_accounts WHERE id=? FOR SHARE',[user.id]);await tx.query('SELECT minecraft_uuid FROM site_game_links WHERE user_id=? FOR SHARE',[user.id]);
-   await tx.query('SELECT version FROM site_character_choices WHERE user_id=? FOR SHARE',[user.id]);await tx.query('SELECT key_id FROM jarvis_house_selections WHERE account_id=? FOR SHARE',[user.id]);
-   let fresh=await resolve(input.uuid,reader);if(!fresh||fresh.id!==user.id)fail('Your linked character changed.',403);
-   await tx.query('SELECT id FROM organisation_keys WHERE id=? FOR SHARE',[fresh.keyId]);
-   const checked=await resolve(input.uuid,reader);if(!checked||checked.id!==fresh.id||checked.keyId!==fresh.keyId||checked.version!==fresh.version)fail('Your House key changed.',403);fresh=checked;
+   await tx.query('SELECT version FROM site_character_choices WHERE user_id=? FOR SHARE',[user.id]);
+   const selections=await tx.query('SELECT key_id FROM jarvis_house_selections WHERE account_id=? FOR SHARE',[user.id]);
+   for(const id of [...new Set([user.keyId,...selections.map(r=>r.key_id)])].filter(Boolean).sort())await tx.query('SELECT id FROM organisation_keys WHERE id=? FOR SHARE',[id]);
    if([input.origin,input.target].some(r=>r?.kind==='clan')){await tx.query('SELECT id FROM site_clans WHERE active=1 ORDER BY id LIMIT 501 FOR SHARE');await tx.query('SELECT clan_id FROM site_clan_deeds ORDER BY clan_id LIMIT 501 FOR SHARE');await tx.query('SELECT user_id FROM site_clan_members WHERE user_id=? FOR SHARE',[user.id]);}
    for(const item of [input.origin,input.target].filter(ref).sort((a,b)=>(a.kind+a.id).localeCompare(b.kind+b.id))){
     if(item.kind==='company'){await tx.query('SELECT id FROM corrino_companies WHERE id=? FOR SHARE',[item.id]);await tx.query('SELECT company_id FROM site_company_deeds WHERE company_id=? FOR SHARE',[item.id]);await tx.query('SELECT user_id FROM site_company_members WHERE company_id=? AND user_id=? FOR SHARE',[item.id,user.id]);}
     await tx.query('SELECT revision FROM site_claim_registry WHERE organisation_kind=? AND organisation_id=? FOR SHARE',[item.kind,item.id]);
    }
+   // Start no consistent read until every relevant row is locked. Under MySQL
+   // REPEATABLE READ, resolving first would freeze a pre-lock deed/key snapshot.
+   const fresh=await resolve(input.uuid,reader);if(!fresh||fresh.id!==user.id)fail('Your linked character changed.',403);
    return work(await context(reader,fresh,input,stage),fresh,reader);
   });
  }
