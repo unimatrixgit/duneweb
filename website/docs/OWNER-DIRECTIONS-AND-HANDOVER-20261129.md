@@ -113,18 +113,24 @@ similar-looking implementations.
   `homepage-header.mjs`, `portal-navigation.mjs` and `site-chrome.mjs`.
 - DuneForge workspace route: `https://cp.dunerealms.com/#forge/git-workspace`.
   PR619 adds it to the shared My Account menu.
-- The CP workspace switch currently labels the Forge workspace "Development"
+- The CP workspace switch labelled the Forge workspace "Development"
   in `renderComfortNavigation` even though its registry label is DuneForge.
-  That mismatch has been identified, not fixed in code commit207002b.
+  The follow-up navigation fix uses the registered workspace label and retains
+  the existing route and access-filtered workspace list. Its regression check
+  verifies the DuneForge button, destination and absence without Forge access.
 - The public live portal and CP were compared directly: their returned
   header HTML, footer HTML and header runtime bytes were identical at the
   check. Both runtimes were 26,971 characters and contained the shared mount.
   This does not prove the signed-in rendered views or cached browser state
   match. The owner's reported visual difference still needs rendered,
   signed-in verification; do not claim it is fixed from source equality alone.
+- An in-app browser check reached the live CP sign-in shell and confirmed
+  the shared public navigation, but no signed-in session was available there.
+  No account was signed in or altered for this check.
 - Pending: verify the signed-in rendering, remove the actual cause of any
   visual divergence, keep workspace navigation distinct from global chrome,
-  align the DuneForge workspace label and publish through the build.
+  and publish through the build. Do not replace the canonical shared header
+  with a second CP-specific header.
 
 ## Plugin coordination and corrected GUI acceptance
 
