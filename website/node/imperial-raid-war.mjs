@@ -19,7 +19,7 @@ const warTables=['jarvis_war_calendar_guard','jarvis_war_proposals','jarvis_war_
 // This automates inputs to the existing War Exchange records and shared launch
 // commit path. It does not introduce another campaign/capture/settlement engine.
 export function createImperialRaidWar(central,bank,{clock=Date.now,verifyStorage,readState=readGameNativeState,allowBlock=async(db,parties,block,now)=>!await paxBlocksWar(db,parties,block,now)}={}){
- const banking=atomicBankAccess(central,bank,{verifyStorage,centralTables:['jarvis_imperial_raid_guard','jarvis_imperial_raid_orders','jarvis_imperial_raid_jobs','organisation_keys','site_clans','site_clan_charters','site_claim_registry'],bankTables:warTables});
+ const banking=atomicBankAccess(boardReadStore(central,central),bank,{verifyStorage,centralTables:['jarvis_imperial_raid_guard','jarvis_imperial_raid_orders','jarvis_imperial_raid_jobs','organisation_keys','site_clans','site_clan_charters','site_claim_registry'],bankTables:warTables});
  async function launch(_job,payload){
   await banking.ready();return central.transaction(async raw=>{
    const tx=boardReadStore(raw,central);tx.readSnapshot=undefined;await lockImperialRaidGuard(tx);

@@ -61,7 +61,7 @@ export function createImperialRaidOrders(db,{resolveActor,resolveContext,charge,
  }
  async function clan(tx,id,create=false){
   if(create)await tx.query('INSERT INTO jarvis_imperial_raid_clans(clan_id) VALUES(?) ON DUPLICATE KEY UPDATE clan_id=VALUES(clan_id)',[id]);
-  return await tx.first('SELECT * FROM jarvis_imperial_raid_clans WHERE clan_id=?'+(create?' FOR UPDATE':''),[id])||{clan_id:id};
+  return (await tx.query('SELECT * FROM jarvis_imperial_raid_clans WHERE clan_id=?'+(create?' FOR UPDATE':''),[id]))[0]||{clan_id:id};
  }
  async function quote(tx,input,{lock=false}={}){
   const context=await resolveContext(tx,input,{lock}),a=await clan(tx,input.orderingClanId,lock),b=await clan(tx,input.targetClanId,lock),now=clock();
