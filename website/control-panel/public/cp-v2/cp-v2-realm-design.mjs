@@ -137,7 +137,7 @@
    badge.textContent=label(release.stage,release.version);
   }catch{/* Keep the built release label. */}
  }
-}),{"stage":"beta","version":"1.0.1.0"});
+}),{"stage":"beta","version":"1.0.2.0"});
 
 ;(function mountSharedFooterBrands(html){
  if(window.top!==window.self)return;
