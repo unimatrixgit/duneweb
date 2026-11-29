@@ -180,9 +180,8 @@ that restyle as fulfilment of the replacement requirement.
   20 minutes, prompt it to continue and resolve bounded implementation
   blockers. Stop monitoring once verified work is finished. No recurring
   automation/timer was created in this task.
-- Complete PR619 publication according to the owner's merge direction and
-  required checks; then verify the actual web/main tree and live serving
-  revision before saying plugin sources or the fixes are live.
+- PR619 publication is complete and independently verified below. Preserve
+  the exact source/build/deployment evidence; do not repeat its source cleanup.
 - Finish the one-header/footer rendered verification and DuneForge naming.
 - Keep the plugin chat moving on the actual GUI replacement, not the already
   rejected old-renderer restyle. Do not deploy through the incompatible
@@ -222,3 +221,60 @@ regression check are committed for the next CI-built operations package.
 The first installed builder hash above is superseded only after that package
 passes and its new installed hash is recorded. No website release was attempted
 through the incomplete staging archive.
+
+## Website publication verified, 29 November 2026
+
+- Code commit `ae75883918cc6e3e5c41c92fcbd669d2db445e99` passed review-branch
+  CI915/API980/job993. The merge API accepted the fast-forward, and actual
+  `web/main` was independently verified at the same exact commit. Forgejo
+  left PR619's `merged` flag false with base=head; the already integrated
+  review was closed without repeating a merge.
+- Canonical main CI916/API981/job994 passed every stage, including website
+  artifact upload and the restricted deployment trigger. The staging builder
+  separately passed the full suite (103581ms) and wrote the same built commit.
+- The promoter published that commit in the blue slot, stopped retired workers
+  and retained the previous release `ci-2c09836b60a2458d70b383c8d04bfefb70da580b`
+  for rollback. Public `/ci-build.json` independently returned the exact new
+  commit; portal, CP and root DuneGit all returned HTTP200.
+- The corrected operations package was CI915/API980 artifact6515, source
+  `ae75883918cc6e3e5c41c92fcbd669d2db445e99`, ZIP SHA256
+  `8e38cd199c988978000e9e507f70e011b7b1fc154b2b8d00d93a24ca90756395`.
+  It was validated against committed bytes and installed at the same two
+  existing targets. Trigger hash remains
+  `08f15b7df22eecdd89530a8a6e650ef6b5de8bb8258171893c804ac646d04ef9`;
+  builder hash is now
+  `12c2c9b5667ee4e4710c713c5d20c8baf1d693bc6b1c74f5bdc768e75d4f3282`.
+  This supersedes the earlier builder hash and pending-bootstrap notes.
+- `web/main` root contains only `.forgejo`, Git configuration, instructions/
+  scope docs, the documentation-only `tools` folder, and `website`. No active
+  DuneNPC or other game/plugin tree remains. Git history was retained.
+- Live public Exchange listing9 now reports Paul's Chopper's verified signed
+  design: Legendary, equipmentMark14, S1, its published lore and Efficiency7/
+  Unbreaking4/Fortune4/Mending1. The former missing HQ metadata is fixed live.
+  Cobblestone listing5 still reports native Common/MK1; memorial bone listing3
+  retains native Legendary/MK14/S1. These are stored metadata, not material
+  guesses. No item or account data was edited to achieve this result.
+- The live portal and CP shared header runtimes are identical, 27084bytes,
+  SHA256 `ce739597a75efe7830bef23b72a71ec41bbc300064c4db13540874ecca55b07b`,
+  and both expose the restored DuneForge route. Signed-in visual verification
+  remains outstanding. Native Firefox inspection was stopped by the UI tool
+  because it cannot enforce browser URL policy there; no workaround was used.
+
+## Plugin follow-up after website publication
+
+The plugin chat received the existing private MCGUI0.8.6 runtime as a read-only
+test input, SHA256
+`69a454291cc27c36cdbc680bfbde245a90a3913de53cc1591c502a5a49124300`.
+It reported actual-engine rendering and152 hitboxes across15 menu families,
+plus a committed optional renderer check and a manifest-driven fleet installer.
+Those reports do not prove connected-client/NPC operation or deployment.
+
+The coordinator resolved the active game-host inventory through the existing
+private store and read-only live inspection: all five actual planet units were
+active. The failed Arrakis unit on the gateway was a retired local copy; do not
+restart it or confuse it with the active planet backend. Existing MCGUI and
+DunerealmsGUI JARs are absent from the current six backend plugin directories.
+Incoming built DunerealmsGUI and a hash-verified private third-party runtime
+provisioning contract are required before attempting GUI rollout. No game
+server mutation was performed during this website release. Never use the
+historical destructive GUI installer.
