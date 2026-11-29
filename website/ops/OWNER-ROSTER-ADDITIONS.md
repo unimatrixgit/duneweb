@@ -4,6 +4,8 @@
 
 The operator reuses the original clan/company acceptance statement builders. Existing application-review routes use those same builders. The operator refuses pending applications, membership elsewhere, protected institutions, ambiguous organisations, insufficient capacity and stale links/deeds. It checks authority again under the held transaction, locks the accounts and deeds, and commits all requested additions plus the Owner audit together. A failed audit rolls back the roster changes. A stable operation UUID is bound to the exact accounts and organisations; a retry never resets their joining dates.
 
+The production audit column permits 500 characters per entry. The operation receipt stores the full input hash and organisation references; separate bounded audit rows identify each target and its additions. The private saved plan retains the complete reviewed input. No audit truncation or schema enlargement is used.
+
 Run the built helper first without `--apply`:
 
 ```sh

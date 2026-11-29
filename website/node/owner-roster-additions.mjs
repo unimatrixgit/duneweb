@@ -49,7 +49,10 @@ export async function applyOwnerRosterAdditions(db,plan,{requestId,access=user=>
   const member={user_id:target.id};
   if(target.addClan)statements.push(...clanAcceptanceStatements({db,record:plan.clan,target:member,link:{minecraft_uuid:target.minecraftUuid},now}));
   if(target.addCompany){statements.push(...companyAcceptanceStatements({db,record:plan.company,target:member,now}));statements.push(db.prepare('INSERT INTO corrino_company_events(id,company_id,action,actor_id,details_json,created_at) VALUES(?,?,?,?,?,?)').bind(randomUUID(),plan.company.id,'membership-owner-add',plan.actor.id,JSON.stringify({target:target.username,requestId}),now));}
+  if(target.addClan||target.addCompany)statements.push(db.prepare('INSERT INTO account_audit(id,actor_id,action,details,created_at) VALUES(?,?,?,?,?)').bind(randomUUID(),plan.actor.id,'owner-roster-member-add',JSON.stringify({requestId,clanId:plan.clan.id,companyId:plan.company.id,targetId:target.id,username:target.username,minecraftUuid:target.minecraftUuid,clanAdded:target.addClan,companyAdded:target.addCompany,role:'member'}),now));
  }
- statements.push(db.prepare('INSERT INTO account_audit(id,actor_id,action,details,created_at) VALUES(?,?,?,?,?)').bind(requestId,plan.actor.id,'owner-roster-additions',JSON.stringify({inputHash:hash,...input,role:'member',source:'explicit-owner-instruction'}),now));
+ // account_audit.details is VARCHAR(500). The fixed-size receipt binds the full
+ // private plan; each target has a separately bounded, attributable audit row.
+ statements.push(db.prepare('INSERT INTO account_audit(id,actor_id,action,details,created_at) VALUES(?,?,?,?,?)').bind(requestId,plan.actor.id,'owner-roster-additions',JSON.stringify({inputHash:hash,clanId:plan.clan.id,companyId:plan.company.id,memberCount:plan.targets.length,role:'member',source:'explicit-owner-instruction'}),now));
  await db.batch(statements);return {applied:true,requestId,...input};
 }
