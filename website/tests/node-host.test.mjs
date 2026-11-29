@@ -38,7 +38,7 @@ test('MySQL profile upserts retain bound values',()=>{
  assert.equal(mysqlSql('INSERT INTO player_profiles(user_id) VALUES(?) ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name'),'INSERT INTO player_profiles(user_id) VALUES(?) ON DUPLICATE KEY UPDATE display_name=VALUES(display_name)');
 });
 
-test('existing nine-character passwords authenticate on both hosts without weakening new-password rules',async()=>{
+test('existing nine-character passwords authenticate on both hosts without changing stored credentials',async()=>{
  const db=new LocalD1(schema+`CREATE TABLE cp_ranks(rank_key TEXT PRIMARY KEY,label TEXT,rank_level INTEGER,kind TEXT,permissions_json TEXT,version INTEGER);`);
  try{
   const app=createApplication(db),account={username:'legacy_test',password:'A long registration password',ageBand:'18plus',bio:'An existing traveller of the desert.'};
@@ -53,12 +53,26 @@ test('existing nine-character passwords authenticate on both hosts without weake
    const cookie=signedIn.headers.get('set-cookie').split(';')[0];assert.match(cookie,/^__Host-dune_session=/);
    const session=await auth(new Request(host+'/api/auth/session',{headers:{Cookie:cookie}}));assert.equal((await session.json()).authenticated,true);
    assert.equal((await post('/api/auth/login',{username:account.username,password:'wrongpass'})).status,401);
-   for(const password of ['', 'x'.repeat(257)])assert.equal((await post('/api/auth/login',{username:account.username,password})).status,400);
-   assert.equal((await post('/api/auth/register',{...account,username:'new_citizen',password:existing})).status,400);
-   assert.equal((await post('/api/auth/password',{currentPassword:existing,newPassword:'shortpass'},cookie)).status,400);
+   assert.equal((await post('/api/auth/login',{username:account.username,password:''})).status,400);
+   assert.equal((await post('/api/auth/login',{username:account.username,password:'x'.repeat(257)})).status,401);
   }
   const unchanged=await db.prepare('SELECT * FROM site_accounts WHERE id=?').bind(row.id).first();
   assert.equal(unchanged.password_hash,hash);assert.equal(unchanged.password_salt,row.password_salt);assert.equal(unchanged.role,row.role);
   assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM site_accounts').first()).n,1);
+ }finally{db.close();}
+});
+
+
+test('owner policy accepts short and long passwords for registration, login and changes',async()=>{
+ const db=new LocalD1(schema+`CREATE TABLE cp_ranks(rank_key TEXT PRIMARY KEY,label TEXT,rank_level INTEGER,kind TEXT,permissions_json TEXT,version INTEGER);`);try{
+  const auth=createAuth(db,origin),post=(path,data,cookie)=>auth(request(path,'POST',data,cookie?{Cookie:cookie}:{}));
+  for(const [i,password] of ['a','x'.repeat(300)].entries()){
+   const username='policy_test_'+i;
+   const created=await post('/api/auth/register',{username,password,ageBand:'18plus',bio:'A test traveller in the desert.'});assert.equal(created.status,200);
+   const cookie=created.headers.get('set-cookie').split(';')[0];
+   const changed=await post('/api/auth/password',{currentPassword:password,newPassword:password+'!'},cookie);assert.equal(changed.status,200);
+   assert.equal((await post('/api/auth/login',{username,password:password+'!'})).status,200);
+   assert.equal((await post('/api/auth/login',{username,password})).status,401);
+  }
  }finally{db.close();}
 });

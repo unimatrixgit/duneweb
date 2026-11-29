@@ -2,7 +2,7 @@ import {createCPV2Page,element as el} from './cp-v2-page-template.mjs';
 import {createUserAPI} from './cp-v2-user-api.mjs';
 
 export function passwordPayload(currentPassword,newPassword,confirmed){
- if(confirmed!==true||typeof currentPassword!=='string'||!currentPassword||currentPassword.length>256||typeof newPassword!=='string'||newPassword.length<12||newPassword.length>256)throw Error('Confirm the change and enter your current password and a new password of 12–256 characters.');
+ if(confirmed!==true||typeof currentPassword!=='string'||!currentPassword||typeof newPassword!=='string'||!newPassword)throw Error('Confirm the change and enter your current password and a new password.');
  return {currentPassword,newPassword};
 }
 export function contactPayload(action,{email='',code='',confirmed=false}={}){
@@ -19,7 +19,7 @@ export function mountSecurity(host,{fetcher=fetch}={}){
  const passwordForm=el('form'),passwordFields=el('fieldset');passwordFields.disabled=true;
  passwordBox.append(el('h4','Website password'),el('p','Changing your password signs out your other website sessions. Your mailbox password remains separate.'));
  function input(parent,title,type='text'){const label=el('label'),caption=el('span',title),field=el('input');field.type=type;if(type==='checkbox'){label.className='security-check';label.append(field,caption);}else label.append(caption,field);parent.append(label);return field;}
- const current=input(passwordFields,'Current website password','password'),fresh=input(passwordFields,'New password · at least 12 characters','password');current.autocomplete='current-password';fresh.autocomplete='new-password';current.required=fresh.required=true;current.maxLength=fresh.maxLength=256;fresh.minLength=12;
+ const current=input(passwordFields,'Current website password','password'),fresh=input(passwordFields,'New password','password');current.autocomplete='current-password';fresh.autocomplete='new-password';current.required=fresh.required=true;
  const passwordConsent=input(passwordFields,'I confirm changing my website password.','checkbox');passwordConsent.required=true;
  const passwordSave=el('button','Change password & sign out other sessions');passwordSave.type='submit';const passwordStatus=el('p');passwordStatus.setAttribute('role','status');passwordFields.append(passwordSave);passwordForm.append(passwordFields);passwordBox.append(passwordForm,passwordStatus);
  const mailStatus=el('p','Opening your notification settings…');mailStatus.setAttribute('role','status');const mailBody=el('div'),reload=el('button','Reload security settings');reload.type='button';
