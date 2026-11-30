@@ -3,7 +3,7 @@
     "ender_chest": {
       "id": "dunechest_ender_chest",
       "name": "Ender Chest",
-      "material": "barrel",
+      "material": "ender_chest",
       "custom": true,
       "icon": "/recipe-icons/dunechest_ender_chest.png",
       "summary": "A custom chest with three colour pads. Matching frequencies share storage on the same planet; diamond toggles the supplied private mode."

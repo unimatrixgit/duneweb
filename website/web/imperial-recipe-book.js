@@ -69,6 +69,9 @@ try {
     get('recipe-result').replaceChildren(icon(selected.output));
     get('recipe-result').setAttribute('aria-label', selected.output.name);
     const card = itemLoreCard({ ...selected.output, nativeMetadata: true });
+    if (selected.output.metadataMode === 'input') {
+      card.querySelector('.item-lore-identity').replaceChildren(node('strong', 'Quality follows input'), node('em', 'MK follows input'));
+    }
     if (selected.output.icon) card.querySelector('.item-lore-name img').src = selected.output.icon;
     get('recipe-item-summary').textContent = selected.output.summary;
     get('recipe-item-card').replaceChildren(card);

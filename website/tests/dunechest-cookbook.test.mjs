@@ -13,7 +13,7 @@ test('DuneChest cookbook preserves shaped gaps, exact custom upgrade ingredients
   const upgrade=by('speed_hopper_'+tier),core=upgrade.grid[4];assert.equal(core.id,'dunechest_speed_hopper_'+previous);assert.equal(core.custom,true);assert.ok(all.some(r=>r.output.id===core.id));
  }
  assert.equal(by('ender_chest').inputs.filter(i=>i.material==='obsidian').length,7);
- for(const r of recipes.filter(r=>r.shaped)){assert.equal(r.grid.length,9);assert.equal(r.amount,1);assert.equal(r.shaped,true);assert.match(r.notes,/all six servers, including Lobby/);assert.equal(r.output.quality,undefined);assert.equal(r.output.equipmentMark,undefined);}
+ for(const r of recipes.filter(r=>r.shaped)){assert.equal(r.grid.length,9);assert.equal(r.amount,1);assert.equal(r.shaped,true);assert.match(r.notes,/all six servers, including Lobby/);assert.ok(r.output.quality);assert.ok(Number.isInteger(r.output.equipmentMark));}
  const icons=new Map(recipeIcons(recipes));assert.equal(icons.size,6);for(const bytes of icons.values())assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
  const provenance=JSON.parse(readFileSync(new URL('../data/cookbook/dunechest-source.json',import.meta.url)));assert.equal(provenance.sourceCommit,'56346a273d1b014fa256d26d34b4a4e33cc1d6b5');assert.equal(Object.keys(provenance.files).length,2);
  for(const [path,source] of Object.entries(provenance.icons))assert.equal(createHash('sha256').update(readFileSync(new URL('../data/cookbook/'+path,import.meta.url))).digest('hex'),source.sha256);
@@ -27,7 +27,7 @@ test('Ixian names and the beamless powercore recipe use stable custom identities
  const beacon=by('dune_beacon');assert.equal(beacon.output.name,'Ixian Powercore MK XIV');assert.equal(beacon.output.id,'dunechest_dune_beacon');
  assert.deepEqual(beacon.inputs.map(i=>[i.material,i.custom]),[['beacon',false],['ender_eye',false]]);
  assert.equal(beacon.shaped,false);assert.equal(beacon.grid.length,9);assert.equal(beacon.grid.filter(Boolean).length,2);assert.match(beacon.notes,/all six servers, including Lobby/);
- assert.equal(beacon.output.equipmentMark,undefined);assert.equal(beacon.output.quality,undefined);
+ assert.equal(beacon.output.equipmentMark,8);assert.equal(beacon.output.quality,'rare');
  const provenance=JSON.parse(readFileSync(new URL('../data/cookbook/dunechest-source.json',import.meta.url)));
  assert.equal(createHash('sha256').update(readFileSync(new URL('../data/cookbook/'+provenance.beacon.icon.path,import.meta.url))).digest('hex'),provenance.beacon.icon.sha256);
 });
