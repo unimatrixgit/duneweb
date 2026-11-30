@@ -14,7 +14,7 @@ async function main(){
  if(!(await realpath(fileURLToPath(new URL('..',import.meta.url)))).endsWith('/releases/ci-'+source))throw Error('Run the immutable built release');
  process.loadEnvFile('/home/dunerealms/.config/dunerealms.env');const e=process.env;
  const c=await mysql.createConnection({host:e.DB_HOST||'127.0.0.1',port:Number(e.DB_PORT||3306),user:e.DB_USER,password:e.DB_PASSWORD,database:e.DB_NAME,multipleStatements:false});
- const db={organisationAccessEnabled:e.ORGANISATION_ACCESS_ENABLED==='true',prepare(sql){let v=[];return {bind(...values){v=values;return this;},async first(){return (await c.execute(sql,v))[0][0]||null;},async all(){return {results:(await c.execute(sql,v))[0]};}};},async readSnapshot(fn){await c.query('START TRANSACTION READ ONLY');try{const r=await fn(db);await c.commit();return r;}catch(err){await c.rollback();throw err;}}};
+ const db={query:async(sql,v=[])=> (await c.execute(sql,v))[0],organisationAccessEnabled:e.ORGANISATION_ACCESS_ENABLED==='true',prepare(sql){let v=[];return {bind(...values){v=values;return this;},async first(){return (await c.execute(sql,v))[0][0]||null;},async all(){return {results:(await c.execute(sql,v))[0]};}};},async readSnapshot(fn){await c.query('START TRANSACTION READ ONLY');try{const r=await fn(db);await c.commit();return r;}catch(err){await c.rollback();throw err;}}};
  try{
   const actor=(await c.execute("SELECT id,username,role FROM site_accounts WHERE id=? AND username='unimatrix999' AND password_hash NOT LIKE '!%'",[OFFICIAL_ACCOUNT.ownerId]))[0][0];
   if(!actor||!(await accessFor(db,actor)).nodes.includes('web.ranks.manage'))throw Error('Existing Owner rank authority required');
