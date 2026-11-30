@@ -1,0 +1,18 @@
+{
+  "items": {
+    "ender_chest": {"id":"dunechest_ender_chest","name":"Ender Chest","material":"barrel","custom":true,"icon":"/recipe-icons/dunechest_ender_chest.png","summary":"A custom chest with three colour pads. Matching frequencies share storage on the same planet; diamond toggles the supplied private mode."},
+    "speed_hopper_1": {"id":"dunechest_speed_hopper_1","name":"Speed Hopper MK I","material":"hopper","custom":true,"icon":"/recipe-icons/dunechest_speed_hopper_1.png","summary":"A faster hopper with an item filter. Open its settings with a Wrench or sneak-click with an empty hand."},
+    "speed_hopper_2": {"id":"dunechest_speed_hopper_2","name":"Speed Hopper MK II","material":"hopper","custom":true,"icon":"/recipe-icons/dunechest_speed_hopper_2.png","summary":"The second Speed Hopper tier. Craft it with a genuine MK I; an ordinary hopper does not satisfy the upgrade recipe."},
+    "speed_hopper_3": {"id":"dunechest_speed_hopper_3","name":"Speed Hopper MK III","material":"hopper","custom":true,"icon":"/recipe-icons/dunechest_speed_hopper_3.png","summary":"The third Speed Hopper tier. Craft it with a genuine MK II and netherite ingots."},
+    "auto_crafter": {"id":"dunechest_auto_crafter","name":"Auto Crafter","material":"crafting_table","custom":true,"summary":"A custom crafting block that takes ingredients from the container above and sends its result to the container below. Right-click to set its recipe."},
+    "wrench": {"id":"dunechest_wrench","name":"Wrench","material":"knowledge_book","custom":true,"icon":"/recipe-icons/dunechest_wrench.png","summary":"Left-click a DuneChest, Speed Hopper or Auto Crafter to open that block’s settings. Works on Java and Bedrock."}
+  },
+  "recipes": [
+    {"id":"ender_chest","pattern":["OEO","OBO","OOO"],"ingredients":{"O":"minecraft:obsidian","E":"minecraft:ender_eye","B":"minecraft:barrel"}},
+    {"id":"speed_hopper_1","pattern":["GRG","RHR","GRG"],"ingredients":{"G":"minecraft:gold_ingot","R":"minecraft:redstone","H":"minecraft:hopper"}},
+    {"id":"speed_hopper_2","pattern":["DRD","RIR","DRD"],"ingredients":{"D":"minecraft:diamond","R":"minecraft:redstone_block","I":"speed_hopper_1"}},
+    {"id":"speed_hopper_3","pattern":["NRN","RIR","NRN"],"ingredients":{"N":"minecraft:netherite_ingot","R":"minecraft:redstone_block","I":"speed_hopper_2"}},
+    {"id":"auto_crafter","pattern":["IRI","RTR","IDI"],"ingredients":{"I":"minecraft:iron_ingot","R":"minecraft:redstone","T":"minecraft:crafting_table","D":"minecraft:dropper"}},
+    {"id":"wrench","pattern":["I I"," I "," S "],"ingredients":{"I":"minecraft:iron_ingot","S":"minecraft:stick"}}
+  ]
+}

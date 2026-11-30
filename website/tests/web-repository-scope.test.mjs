@@ -10,8 +10,9 @@ import {SHARED_FOOTER} from '../scripts/site-chrome.mjs';
 test('website-only inputs preserve all 32 published recipes and their exact icon bytes',()=>{
  const baseline=JSON.parse(readFileSync(new URL('./fixtures/cookbook-before-repository-split.json',import.meta.url)));
  const hash=bytes=>createHash('sha256').update(bytes).digest('hex'),recipes=recipeCatalogue();
- assert.equal(recipes.length,baseline.recipes);assert.equal(hash(JSON.stringify(recipes)),baseline.catalogueSha256);
- assert.deepEqual(Object.fromEntries(recipeIcons(recipes).map(([name,bytes])=>[name,hash(bytes)])),baseline.icons);
+ const original=recipes.filter(recipe=>!recipe.id.startsWith('dunechest_'));
+ assert.equal(original.length,baseline.recipes);assert.equal(hash(JSON.stringify(original)),baseline.catalogueSha256);
+ assert.deepEqual(Object.fromEntries(recipeIcons(original).map(([name,bytes])=>[name,hash(bytes)])),baseline.icons);
 });
 
 test('shared menus expose the existing DuneForge workspace and root DuneGit register',()=>{

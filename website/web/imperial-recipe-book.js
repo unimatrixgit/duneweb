@@ -77,7 +77,7 @@ try {
     const cooking = selected.station === 'Furnace' || selected.station === 'Smoker';
     get('recipe-station-layout').classList.toggle('recipe-station--crafting', crafting);
     get('recipe-station-layout').classList.toggle('recipe-station--cooking', cooking);
-    const slots = crafting ? Array.from({ length: 9 }, (_, index) => selected.inputs[index]) : selected.inputs;
+    const slots = crafting ? selected.grid ?? Array.from({ length: 9 }, (_, index) => selected.inputs[index]) : selected.inputs;
     get('recipe-grid').replaceChildren(...slots.map(item => {
       const slot = node('li', '');
       if (item) {

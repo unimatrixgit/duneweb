@@ -1,0 +1,33 @@
+{
+  "sourceRepository": "unimatrix/plugins",
+  "sourceCommit": "56346a273d1b014fa256d26d34b4a4e33cc1d6b5",
+  "purpose": "Pinned recipe registration and supplied artwork. The ingredient-consumption follow-up does not change these definitions.",
+  "files": {
+    "DuneChest/src/main/java/com/example/dunechest/StorageItems.java": "41c4a853c08877ce369cb4e203332a213ccf377f982181b832c87e1993a69c79",
+    "DuneChest/src/main/java/com/example/dunechest/StorageRules.java": "d7e273e01e59f297d0670e8ab7410a600e63bd4753be3dadec99f0e965666fd5"
+  },
+  "icons": {
+    "icons/dunechest_ender_chest.png": {
+      "source": "network/resource-pack/central/overlay/assets/dunerealms/textures/block/ender_chest_front.png",
+      "sha256": "88ca2f00bbf7f23fdd47ce5e0f8bc941a59d7c9bb2e5c93d6494ffb60c40b629"
+    },
+    "icons/dunechest_speed_hopper_1.png": {
+      "source": "network/resource-pack/central/overlay/assets/dunerealms/textures/block/speed_hopper_1.png",
+      "sha256": "f41ca0dfe2fe591df724c7a25b67338405e1dab6fbf1e978cf7f14b76cd73378"
+    },
+    "icons/dunechest_speed_hopper_2.png": {
+      "source": "network/resource-pack/central/overlay/assets/dunerealms/textures/block/speed_hopper_2.png",
+      "sha256": "c6b25e755fb66984cd6d1de254c9b299a9e0279e4637bbae5491bb69be150185"
+    },
+    "icons/dunechest_speed_hopper_3.png": {
+      "source": "network/resource-pack/central/overlay/assets/dunerealms/textures/block/speed_hopper_3.png",
+      "sha256": "fae56fa0f0f2724c0184b703b24b2787b17c63837d8d978815beb7f9f265144b"
+    },
+    "icons/dunechest_wrench.png": {
+      "source": "network/resource-pack/central/overlay/assets/dunerealms/textures/item/wrench.png",
+      "sha256": "e9d730f7d79114a0dd4699a3b2048ba234ae2589f5eda3f217dad8a02606be7a"
+    }
+  },
+  "recipeCount": 6,
+  "iconSource": "Exact supplied wrench sprite and custom block face textures; no rarity or equipment metadata inferred."
+}
