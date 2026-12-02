@@ -8,6 +8,8 @@ dune-shared-header[hidden]{display:none!important}
 :host .nav-inner{width:calc(100% - 64px);max-width:none;margin-inline:32px}
 @media(max-width:1120px){:host .nav-inner{width:calc(100% - 40px);margin-inline:20px}}
 @media(max-width:640px){:host .nav-inner{width:calc(100% - 28px);margin-inline:14px}}
+/* Centre the shared desktop menu and its account controls as one compact row. */
+@media(min-width:1121px){:host .nav-inner{max-width:1180px;margin-inline:auto;justify-content:center;gap:40px}}
 :host [hidden]{display:none!important}
 :host .nav-actions .button{min-height:42px;font-size:14px;border-radius:4px;font-family:var(--font);font-weight:700}
 :host .shared-account-group{position:relative}

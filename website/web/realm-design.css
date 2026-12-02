@@ -176,9 +176,3 @@ body.dr-design header.dune-site-header nav>.dr-account-menu{margin-left:auto}
 body.dr-design header.dune-site-header nav>.dr-account-menu>summary>img{display:block!important}
 body.dr-design header.dune-site-header .wordmark{display:block!important;line-height:0!important}
 body.dr-design header.dune-site-header nav[aria-label='Main navigation']>.dr-account-menu>summary>img{display:block!important}
-/* Keep the desktop menu and account controls together in the centre of the masthead. */
-@media(min-width:1241px){
- .dr-header-bar{justify-content:center}
- body.dr-design header.dune-site-header nav[aria-label='Main navigation']{flex:0 1 auto!important;margin-inline:0!important}
- body.dr-design header.dune-site-header nav>.dr-account-menu{margin-left:12px}
-}
