@@ -7,8 +7,8 @@ import {createOrganisationKeys} from '../node/organisation-keys.mjs';
 import {createCodexEditions} from '../node/codex-editions.mjs';
 import {currentCodexEdition} from '../node/organisation-key-service.mjs';
 async function main(){
- const args=process.argv.slice(2),value=name=>args.find(a=>a.startsWith('--'+name+'='))?.slice(name.length+3),source=value('source'),requestId=value('request-id');
- if(!/^[a-f0-9]{40}$/.test(source||'')||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId||'')||args.some(a=>a!=='--apply'&&!/^--(?:source|request-id)=/.test(a)))throw Error('Reviewed source and stable operation UUID required');
+ const args=process.argv.slice(2),value=name=>args.find(a=>a.startsWith('--'+name+'='))?.slice(name.length+3),source=value('source'),requestId=value('request-id'),kind=value('kind')||'clan';
+ if(!['clan','company'].includes(kind)||!/^[a-f0-9]{40}$/.test(source||'')||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId||'')||args.some(a=>a!=='--apply'&&!/^--(?:source|request-id|kind)=/.test(a)))throw Error('Reviewed source, clan/company kind and stable operation UUID required');
  const release=await realpath(fileURLToPath(new URL('..',import.meta.url)));if(!release.endsWith('/releases/ci-'+source))throw Error('Run the exact immutable reviewed release helper');
  process.loadEnvFile('/home/dunerealms/.config/dunerealms.env');const e=process.env;
  const c=await mysql.createConnection({host:e.DB_HOST||'127.0.0.1',port:Number(e.DB_PORT||3306),user:e.DB_USER,password:e.DB_PASSWORD,database:e.DB_NAME,multipleStatements:false});let active=false;
@@ -17,9 +17,9 @@ async function main(){
  try{
   const directory=resolve('/var/lib/dunerealms-operations/owner-homeblock'),state=resolve(directory,requestId+'.json');let prior;
   try{const st=await lstat(state);if(!st.isFile()||st.isSymbolicLink())throw Error('Invalid operation journal');prior=JSON.parse(await readFile(state,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
-  const plan=prior?.plan||await ownerHomeBlockPlan(db);
-  if(prior&&(prior.requestId!==requestId||prior.source!==source))throw Error('Operation journal binding mismatch');
-  const summary={source,requestId,clan:plan.clanName,revision:plan.revision,feeMinor:0,financialWrites:false};
+  const plan=prior?.plan||await ownerHomeBlockPlan(db,kind);
+  if(prior&&(prior.requestId!==requestId||prior.source!==source)||(plan.kind||'clan')!==kind)throw Error('Operation journal binding mismatch');
+  const summary={source,requestId,kind,organisation:plan.clanName||plan.companyName,revision:plan.revision,feeMinor:0,financialWrites:false};
   if(!args.includes('--apply')){console.log(JSON.stringify({applied:false,...summary}));return;}
   await mkdir(directory,{recursive:true,mode:0o700});if(await realpath(directory)!==directory)throw Error('Noncanonical operation directory');
   if(!prior)await writeFile(state,JSON.stringify({source,requestId,plan}),{flag:'wx',mode:0o600});
