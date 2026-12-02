@@ -76,7 +76,7 @@ export function createLobbyAccountService(db,{encryptionKey,clock=Date.now,onPro
   // The existing bank has its own transaction. An outage retains this exact
   // provisioning reference and encrypted password; retry never creates a user
   // twice or sends credentials before the zero-balance account is ready.
-  if(readyId)await onProvisioned({id:readyId,username:result.username});
+  if(readyId)await onProvisioned({id:readyId,username:result.username,uuid});
   return result;
  }
  return {execute};

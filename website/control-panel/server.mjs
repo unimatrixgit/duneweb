@@ -1,4 +1,4 @@
-import {ensureBasicCurrentAccount} from '../node/postbank-payroll-accounts.mjs';
+import {provisionLobbyStartingBank} from '../node/lobby-starting-budget.mjs';
 import {LOBBY_ACCOUNT_SCHEMA,createLobbyAccountAPI} from '../node/lobby-account.mjs';
 import {initializeImperialRaids} from '../node/imperial-raid-orders.mjs';
 import {createImperialRaidRuntime} from '../node/imperial-raid-runtime.mjs';
@@ -306,7 +306,7 @@ export function createPanel(db,settings={},dependencies={}){
  const progressionRuntime=dependencies.progressionRuntime||(dependencies.organisationKeys?createProgressionRuntime(db,dependencies.bankDatabase||null,dependencies.organisationKeys):null);
  const progression=createProgressionAPI(db,{...progressionRuntime,origin});
  const polRuntime=dependencies.polProgressionRuntime||(dependencies.organisationKeys?createPOLProgressionRuntime(db,dependencies.organisationKeys,{bank:dependencies.bankDatabase||null}):null);
- const lobbyAccount=createLobbyAccountAPI(db,settings,{onProvisioned:async user=>{if(!dependencies.bankDatabase)throw Error('The basic bank account service is unavailable');await dependencies.bankDatabase.transaction(tx=>ensureBasicCurrentAccount(tx,user,{source:'lobby'}));await ensureRihlaAccount(dependencies.bankDatabase,user.id);if(dependencies.organisationKeys)await ensureOriginalKeys(dependencies.organisationKeys,user.id);}});
+ const lobbyAccount=createLobbyAccountAPI(db,settings,{onProvisioned:async user=>{if(!dependencies.bankDatabase)throw Error('The basic bank account service is unavailable');await provisionLobbyStartingBank(dependencies.bankDatabase,user);await ensureRihlaAccount(dependencies.bankDatabase,user.id);if(dependencies.organisationKeys)await ensureOriginalKeys(dependencies.organisationKeys,user.id);}});
  const gameHouseSelection=createHouseSelectionAPI(db,dependencies.organisationKeys,settings,{readBriefing:createGameBriefing({personal:progressionRuntime,pol:polRuntime,bank:dependencies.bankDatabase||null,authority:createPostbankAuthority(db,{bank:dependencies.bankDatabase||null}),organisations:actor=>readGameMemberships(db,actor),identity:actor=>readGamePublicIdentity(db,actor),wars:actor=>readWarStatistics(db,dependencies.bankDatabase||null,actor)})});
  const gameStarter=dependencies.organisationKeys?createGameStarterKit(db,dependencies.organisationKeys,settings):null;
  const gameResearch=dependencies.organisationKeys?createGameResearch(db,dependencies.organisationKeys):null;

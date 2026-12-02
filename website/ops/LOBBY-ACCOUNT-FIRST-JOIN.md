@@ -11,8 +11,13 @@ The website skips the age question without inserting a declaration. It stores
 Initial website sign-in still requires changing the generated password and
 accepting the terms. The usual House selector remains the player's choice.
 
-The central service provides a free `pb_start` current account (108), zero opening
-balance and no monthly charge, through the existing basic-account provisioner.
+The central service provides a free `pb_start` current account (108), with no
+monthly charge, through the existing basic-account provisioner. It then posts
+exactly 1,000 DM starting funds from the existing capital issuer using a balanced
+bank grant. Its immutable payment ID is derived from the verified Minecraft UUID;
+retries, reconnects and replacement website identities cannot issue it again.
+The account and two ledger entries commit in one bank transaction. A partial
+receipt, changed recipient or blocked account requires review, not another grant.
 Existing blocked accounts are not bypassed. It also readies the normal Rihla
 identity and founding keys. A bank outage retains the exact website account and
 request; the plugin retries without creating another user or changing a balance.
@@ -50,3 +55,6 @@ forwarding, backend loopback binding, current source/artifact hashes and startup
 No retained JAR, resource pack, world or planet installation changes are required.
 Use disposable protocol fixtures for credentials/bank tests; do not create real
 players or payment transactions just for release checks.
+
+This starting budget applies only to newly provisioned first-join accounts. It
+does not top up existing player accounts or repeat prior one-off console grants.
