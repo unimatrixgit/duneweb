@@ -1,5 +1,6 @@
 """Prepare private Lobby provisioning credentials for a reviewed website release."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,18 @@ import tempfile
 ENV=Path('/home/dunerealms/.config/dunerealms.env')
 STATE=Path('/var/lib/dunerealms-operations/lobby-account')
 KEYS={'LOBBY_ACCOUNT_ENABLED','LOBBY_ACCOUNT_TOKEN','LOBBY_ACCOUNT_ENCRYPTION_KEY'}
+
+def reviewed_source(path,source):
+    if not re.fullmatch(r'[a-f0-9]{40}',source):return False
+    if path.resolve().parents[1]==Path('/home/dunerealms/apps/dunerealms/releases/ci-'+source):return True
+    manifest=path.parent/'manifest.json'
+    if not manifest.is_file():return False
+    m=json.loads(manifest.read_text())
+    record=m.get('files',{}).get(path.name,{})
+    return (m.get('sourceRepository')=='https://www.dunerealms.com/git/unimatrix/web.git'
+            and m.get('sourceCommit')==source
+            and record.get('sha256')==hashlib.sha256(path.read_bytes()).hexdigest()
+            and record.get('bytes')==path.stat().st_size)
 
 def configured(text,token,key):
     if not re.fullmatch(r'[A-Za-z0-9_-]{43}',token) or not re.fullmatch(r'[a-f0-9]{64}',key):
@@ -29,8 +42,8 @@ def atomic(path,data,uid,gid):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',required=True);p.add_argument('--apply',action='store_true');a=p.parse_args()
-    if not re.fullmatch(r'[a-f0-9]{40}',a.source) or Path(__file__).resolve().parents[1]!=Path('/home/dunerealms/apps/dunerealms/releases/ci-'+a.source):
-        raise ValueError('Run the exact immutable website release helper')
+    if not reviewed_source(Path(__file__).resolve(),a.source):
+        raise ValueError('Run the exact immutable release or independently verified CI operations artifact')
     if ENV.resolve()!=ENV or not ENV.is_file() or ENV.stat().st_mode&0o077:
         raise ValueError('Existing private website environment required')
     if not a.apply:

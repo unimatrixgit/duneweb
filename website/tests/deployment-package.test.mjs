@@ -8,7 +8,7 @@ import {packageDeploymentScripts} from '../scripts/deployment-package.mjs';
 
 test('built operational scripts have deterministic bytes, exact hashes and recorded source identity',()=>{
  const folder=mkdtempSync(path.join(tmpdir(),'dune-web-deployment-')),source=path.join(folder,'source'),output=path.join(folder,'output');mkdirSync(source);
- for(const name of ['dunerealms-ci-trigger','dunerealms-build-release'])writeFileSync(path.join(source,name),'#!/bin/bash\r\necho verified\r\n');
+ for(const name of ['dunerealms-ci-trigger','dunerealms-build-release','configure-lobby-account.py'])writeFileSync(path.join(source,name),'#!/bin/bash\r\necho verified\r\n');
  const commit='a'.repeat(40),manifest=packageDeploymentScripts(output,commit,{sourceDirectory:source});
  assert.equal(manifest.sourceCommit,commit);assert.equal(manifest.sourceRepository,'https://www.dunerealms.com/git/unimatrix/web.git');
  for(const [name,record] of Object.entries(manifest.files)){

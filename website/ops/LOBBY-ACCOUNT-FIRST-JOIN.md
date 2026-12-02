@@ -35,8 +35,9 @@ records never log credentials. The player's client may retain its own received D
 ## Release
 
 Both web and plugin changes require their exact canonical CI and normal merge.
-Run the immutable release's `ops/configure-lobby-account.py --source <commit>`
-to inspect, then add `--apply` to prepare private server configuration. It changes
+Run `configure-lobby-account.py --source <commit>` from the independently verified
+CI operations artifact (or immutable release) to inspect, then add `--apply` to
+prepare private server configuration before promotion. It changes
 only three Lobby-account environment settings. It does not restart the website.
 Use the existing staged website promotion so schema creation and readiness happen
 before the new plugin activates. Never put its generated private material in Git
